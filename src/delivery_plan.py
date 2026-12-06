@@ -1,0 +1,208 @@
+"""Create, store and export a VRPTW plan from independently supplied matrices."""
+
+import argparse
+import json
+import math
+import tempfile
+from pathlib import Path
+from uuid import UUID, uuid5
+
+from sqlalchemy import text
+
+from delivery_report import render_report
+from google_matrix import get_engine
+from solve_vrptw import DEPOT_CLOSE, DEPOT_OPEN, solve_vrptw
+
+
+PLAN_NAMESPACE = UUID("5bd85efd-6db7-4fd7-951a-6cf9198eeb35")
+
+
+def integer(value, label, *, minimum=0):
+    if type(value) is not int or value < minimum:
+        raise ValueError(f"{label}: expected an integer >= {minimum}")
+    return value
+
+
+def matrix(data, key, size):
+    rows = data[key]
+    if not isinstance(rows, list) or len(rows) != size:
+        raise ValueError(f"{key}: expected {size} rows")
+    for i, row in enumerate(rows):
+        if not isinstance(row, list) or len(row) != size:
+            raise ValueError(f"{key}: expected {size} columns in row {i}")
+        for j, value in enumerate(row):
+            integer(value, f"{key}[{i}][{j}]")
+        if row[i] != 0:
+            raise ValueError(f"{key}: diagonal must be zero")
+    return rows
+
+
+def unique_ids(items, label):
+    ids = [integer(item["id"], f"{label}.id", minimum=1) for item in items]
+    if len(ids) != len(set(ids)):
+        raise ValueError(f"{label}: duplicate IDs")
+    if any(not isinstance(item["name"], str) or not item["name"].strip() for item in items):
+        raise ValueError(f"{label}: names must be nonempty strings")
+
+
+def validate_input(data):
+    if data["input_source"] != "independent":
+        raise ValueError("Use independent matrices with permission to store and display them")
+    nodes, vehicles = data["nodes"], data["vehicles"]
+    if len(nodes) < 2 or not vehicles:
+        raise ValueError("A depot, at least one customer and at least one vehicle are required")
+    unique_ids(nodes, "nodes")
+    unique_ids(vehicles, "vehicles")
+    for node in nodes:
+        for key, limit in (("lon", 180), ("lat", 90)):
+            value = node[key]
+            if type(value) not in (int, float) or not math.isfinite(value) or abs(value) > limit:
+                raise ValueError(f"{key}: invalid WGS 84 coordinate")
+        for key in ("demand", "service_time", "tw_start", "tw_end"):
+            integer(node[key], key)
+        if not node["tw_start"] <= node["tw_end"] <= 1440:
+            raise ValueError("Invalid time window")
+    depot = nodes[0]
+    if depot["id"] != 1 or depot["demand"] or depot["service_time"]:
+        raise ValueError("Node zero must be depot ID 1 with zero demand and service time")
+    if (depot["tw_start"], depot["tw_end"]) != (DEPOT_OPEN, DEPOT_CLOSE):
+        raise ValueError("Depot time window must be 08:00–17:00")
+    for vehicle in vehicles:
+        integer(vehicle["capacity"], "capacity")
+        if vehicle["start_depot_id"] != 1 or vehicle["end_depot_id"] != 1:
+            raise ValueError("All vehicles must start and end at depot ID 1")
+    return nodes, vehicles, matrix(data, "distance_m", len(nodes)), matrix(data, "duration_s", len(nodes))
+
+
+def build_plan(data):
+    nodes, vehicles, distances, durations = validate_input(data)
+    solver_vehicles = [vehicle | {"vehicle_name": vehicle["name"]} for vehicle in vehicles]
+    schedules = solve_vrptw(nodes, solver_vehicles, durations, capture_schedule=True)
+    if schedules is None:
+        raise ValueError("No feasible VRPTW solution found")
+
+    routes = []
+    for vehicle, schedule in zip(vehicles, schedules, strict=True):
+        stops = []
+        distance_m = driving_min = 0
+        for sequence, (index, start_min) in enumerate(schedule):
+            node = nodes[index]
+            arrival_min = start_min
+            if sequence:
+                previous_index = schedule[sequence - 1][0]
+                leg_min = (durations[previous_index][index] + 59) // 60
+                arrival_min = stops[-1]["end_min"] + leg_min
+                driving_min += leg_min
+                distance_m += distances[previous_index][index]
+            if arrival_min > start_min:
+                raise ValueError("Inconsistent service start in solver result")
+            stops.append({
+                "sequence": sequence, "node_id": node["id"], "name": node["name"],
+                "lon": node["lon"], "lat": node["lat"], "arrival_min": arrival_min,
+                "start_min": start_min, "end_min": start_min + node["service_time"],
+                "wait_min": start_min - arrival_min, "demand": node["demand"],
+            })
+        routes.append({
+            "vehicle_id": vehicle["id"], "name": vehicle["name"], "capacity": vehicle["capacity"],
+            "load": sum(stop["demand"] for stop in stops), "distance_m": distance_m,
+            "driving_min": driving_min, "stops": stops,
+        })
+    plan = {
+        "schema_version": 1, "input_source": data["input_source"],
+        "solution_status": "feasible", "routes": routes,
+    }
+    content = json.dumps(plan, sort_keys=True, ensure_ascii=False)
+    plan["plan_id"] = str(uuid5(PLAN_NAMESPACE, content))
+    return plan
+
+
+def store_plan(engine, plan):
+    with engine.begin() as connection:
+        connection.execute(text("""
+            INSERT INTO public.delivery_plans (plan_id, plan)
+            VALUES (:plan_id, CAST(:plan AS jsonb))
+            ON CONFLICT (plan_id) DO NOTHING
+        """), {"plan_id": UUID(plan["plan_id"]), "plan": json.dumps(plan, ensure_ascii=False)})
+        if load_plan(connection, plan["plan_id"]) != plan:
+            raise ValueError("Saved plan differs from the requested plan")
+
+
+def load_plan(connection, plan_id):
+    plan = connection.execute(text("""
+        SELECT plan FROM public.delivery_plans WHERE plan_id = :plan_id
+    """), {"plan_id": UUID(str(plan_id))}).scalar_one_or_none()
+    if plan is None:
+        raise ValueError("Plan ID was not found")
+    return plan
+
+
+def feature(kind, coordinates, attributes):
+    return {"type": "Feature", "geometry": {"type": kind, "coordinates": coordinates},
+            "properties": attributes}
+
+
+def geojson_layers(plan):
+    points, segments = [], []
+    for route in plan["routes"]:
+        attributes = {"vehicle_id": route["vehicle_id"], "vehicle": route["name"]}
+        previous = None
+        for stop in route["stops"]:
+            coordinate = [stop["lon"], stop["lat"]]
+            properties = {key: value for key, value in stop.items() if key not in ("lon", "lat")}
+            points.append(feature("Point", coordinate, attributes | properties))
+            if previous is not None and previous != coordinate:
+                segments.append(feature("LineString", [previous, coordinate], attributes | {
+                    "from_sequence": stop["sequence"] - 1, "to_sequence": stop["sequence"],
+                    "geometry_source": "straight_segment",
+                }))
+            previous = coordinate
+    return ({"type": "FeatureCollection", "features": items} for items in (points, segments))
+
+
+def export_plan(plan, destination):
+    if destination.exists():
+        raise ValueError("Choose a new output directory")
+    points, segments = geojson_layers(plan)
+    with tempfile.TemporaryDirectory(prefix=".scm-plan-", dir=destination.parent) as staging:
+        directory = Path(staging) / "plan"
+        directory.mkdir()
+        for name, value in (("plan.json", plan), ("stops.geojson", points), ("routes.geojson", segments)):
+            (directory / name).write_text(json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+        (directory / "report.html").write_text(render_report(plan), encoding="utf-8")
+        directory.rename(destination)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    solve = commands.add_parser("solve", help="Solve a scenario and create report files")
+    solve.add_argument("scenario", type=Path)
+    solve.add_argument("output", type=Path)
+    solve.add_argument("--save", action="store_true", help="Also save the result to PostgreSQL")
+    export = commands.add_parser("export", help="Read a saved plan and create report files")
+    export.add_argument("plan_id", type=UUID)
+    export.add_argument("output", type=Path)
+    args = parser.parse_args()
+    if args.output.exists() or not args.output.parent.is_dir():
+        parser.error("Choose a new output directory inside an existing directory")
+    engine = get_engine() if args.command == "export" or args.save else None
+    try:
+        if args.command == "solve":
+            plan = build_plan(json.loads(args.scenario.read_text(encoding="utf-8")))
+            if engine is not None:
+                store_plan(engine, plan)
+                print(f"Saved plan {plan['plan_id']}")
+        else:
+            with engine.connect() as connection:
+                plan = load_plan(connection, args.plan_id)
+        export_plan(plan, args.output)
+        print(f"Plan {plan['plan_id']}: {args.output}")
+    except (KeyError, TypeError, ValueError, OSError) as error:
+        parser.error(str(error))
+    finally:
+        if engine is not None:
+            engine.dispose()
+
+
+if __name__ == "__main__":
+    main()

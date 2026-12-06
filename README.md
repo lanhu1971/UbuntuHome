@@ -1,0 +1,269 @@
+# SCM Optimization System
+
+配送拠点・顧客・車両のデータから、積載容量や配達時間帯を満たす配送経路を求めるプロトタイプです。道路上の距離と走行時間で選ばれる経路の違いも比較できます。
+
+## 開発環境
+
+| 項目 | 確認値 |
+| --- | --- |
+| 最新の保存済みリリース | `v0.1.0`（v0.2.0 を開発中） |
+| OS | Ubuntu 24.04.4 LTS |
+| Python | 3.12.3 |
+| PostgreSQL サーバー | 16.15 |
+| PostGIS 拡張 | 3.4.2 |
+| 開発ツール | VS Code、Codex CLI、Claude Code（開発方針。ローカルの導入状況は未確認） |
+| 主な Python 依存 | OR-Tools 9.15.6755、SQLAlchemy 2.0.54、psycopg 3.3.6、requests 2.34.2、python-dotenv 1.2.4 |
+
+依存の固定バージョンは [requirements.txt](requirements.txt) を参照してください。実DBの定義と上記バージョンは 2026-12-06 に確認しました。
+
+## システム構成
+
+```mermaid
+flowchart LR
+    DB["PostgreSQL / PostGIS"] -->|"地点・需要・車両容量・時間窓"| PY["Python"]
+    DB -->|"ST_Distance による距離行列"| PY
+    PY -->|"地点の緯度・経度"| API["Google Routes API"]
+    API -->|"道路距離 m・走行時間 s"| PY
+    PY -->|"行列・制約"| SOLVER["OR-Tools Routing"]
+    SOLVER --> CLI["経路と集計を標準出力"]
+```
+
+`solve_vrp.py` は PostGIS の測地距離を使います。道路経路を扱うプログラムは Google Routes API を使います。取得した行列はメモリ上で利用し、計算結果は標準出力に表示します。
+
+## ディレクトリ構成
+
+```text
+scm-optimization/
+├── README.md
+├── SKILL.md                  # SCM 開発手順
+├── AGENTS.md                 # Codex 向け指示
+├── CLAUDE.md                 # Claude Code 向け指示
+├── .gitignore
+├── ROADMAP.md                # 段階別ロードマップと v0.2.0 計画
+├── CHANGELOG.md              # リリース履歴
+├── docs/                     # 設計・数理モデル・テスト仕様
+├── requirements.txt
+├── test_db.py
+├── data/                     # ローカルに存在。追跡ファイルなし
+├── sql/
+│   ├── create_tables.sql
+│   ├── insert_sample_data.sql
+│   └── migrations/          # 配送計画保存用のマイグレーション
+├── tests/                    # STEP 2 の合成データとテスト
+└── src/
+    ├── delivery_plan.py
+    ├── delivery_report.py
+    ├── google_matrix.py
+    ├── compare_vrp.py
+    ├── solve_vrp.py
+    ├── solve_vrptw.py
+    └── test_google_routes.py
+```
+
+ローカルの `.env`、`.venv/`、`sql/backup/`、Python のキャッシュは Git の除外対象です。`data/` にファイルを置く場合は、顧客データなどをステージしないように確認してください。
+
+## 実DBの定義
+
+`public` のアプリケーション用テーブルを読み取り専用で調査しました。下記の表で「NULL 可」と記載した列以外は NOT NULL です。
+
+| テーブル | 列と型 |
+| --- | --- |
+| `depots` | `depot_id` serial PK、`depot_name` varchar(100)、`address` varchar(255) NULL 可、`location` geography(Point, 4326) |
+| `customers` | `customer_id` serial PK、`customer_name` varchar(100)、`address` varchar(255) NULL 可、`demand` integer DEFAULT 0、`service_time` integer DEFAULT 0、`location` geography(Point, 4326)、`tw_start` integer DEFAULT 480、`tw_end` integer DEFAULT 1020 |
+| `vehicles` | `vehicle_id` serial PK、`vehicle_name` varchar(100)、`capacity` integer、`start_depot_id` integer FK、`end_depot_id` integer FK |
+
+- PK は B-tree インデックスを持ちます。ID の既定値には各テーブルのシーケンスを使います。
+- `idx_depots_location` と `idx_customers_location` は各 `location` の GiST インデックスです。座標は WGS 84 の 2 次元点で、`ST_X` が経度、`ST_Y` が緯度です。
+- 車両の `fk_vehicle_start_depot` と `fk_vehicle_end_depot` はいずれも `depots(depot_id)` を参照します。
+- `customers_time_window_check` は `tw_start >= 0 AND tw_end <= 1440 AND tw_start <= tw_end` です。時間窓は午前0時からの分、`service_time` は作業時間の分です。
+
+```mermaid
+erDiagram
+    DEPOTS ||..o{ VEHICLES : "出発拠点"
+    DEPOTS ||..o{ VEHICLES : "帰着拠点"
+    DEPOTS {
+        integer depot_id PK
+        varchar depot_name
+        varchar address
+        geography location
+    }
+    CUSTOMERS {
+        integer customer_id PK
+        varchar customer_name
+        varchar address
+        integer demand
+        integer service_time
+        geography location
+        integer tw_start
+        integer tw_end
+    }
+    VEHICLES {
+        integer vehicle_id PK
+        varchar vehicle_name
+        integer capacity
+        integer start_depot_id FK
+        integer end_depot_id FK
+    }
+```
+
+[初期化 SQL](sql/create_tables.sql) には PostGIS の有効化、`tw_start`、`tw_end`、時間窓の CHECK 制約が含まれていません。新規 DB で VRPTW を使う場合は下記の補完手順が必要です。
+
+## 環境構築
+
+リポジトリルートで実行します。
+
+```bash
+sudo apt install python3-venv postgresql postgresql-16-postgis-3
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+次の例は同一ホストに新規の検証用 DB を作ります。既存 DB を調べる場合は接続設定だけを行い、初期化・投入 SQL は実行しないでください。例のロールと DB は未作成であることが前提です。
+
+```bash
+sudo systemctl start postgresql
+sudo -u postgres createuser --pwprompt scm_app
+sudo -u postgres createdb --owner=scm_app scm_sandbox
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d scm_sandbox -c 'CREATE EXTENSION postgis;'
+psql -X -v ON_ERROR_STOP=1 -h localhost -U scm_app -d scm_sandbox -f sql/create_tables.sql
+```
+
+新規の `scm_sandbox` で VRPTW の定義を補完します。既存 DB への適用は個別の移行作業です。
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -h localhost -U scm_app -d scm_sandbox <<'SQL'
+ALTER TABLE public.customers
+    ADD COLUMN tw_start integer NOT NULL DEFAULT 480,
+    ADD COLUMN tw_end integer NOT NULL DEFAULT 1020,
+    ADD CONSTRAINT customers_time_window_check
+        CHECK (tw_start >= 0 AND tw_end <= 1440 AND tw_start <= tw_end);
+SQL
+```
+
+デモデータが必要な場合だけ、使い捨ての `scm_sandbox` で次を実行します。`insert_sample_data.sql` は `TRUNCATE ... RESTART IDENTITY CASCADE` で既存行を削除し、外部キーで参照するテーブルにも影響し得ます。投入内容は拠点1件、顧客5件、車両2件です。補完済み DB では各顧客に既定の時間窓が入ります。
+
+```bash
+psql -X -v ON_ERROR_STOP=1 --single-transaction -h localhost -U scm_app -d scm_sandbox -f sql/insert_sample_data.sql
+```
+
+プロジェクトルートの `.env` に接続先を設定します。下記は先ほどの検証用 DB の設定例です。空欄にはローカルで値を設定し、ファイルのアクセス権限は `chmod 600 .env` で制限できます。
+
+```dotenv
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=scm_sandbox
+DB_USER=scm_app
+DB_PASSWORD=
+GOOGLE_MAPS_API_KEY=
+```
+
+## Google Routes API
+
+Google Cloud プロジェクトで請求先を設定して Routes API を有効化し、Routes API に制限したキーを `GOOGLE_MAPS_API_KEY` に設定します。`computeRouteMatrix` に `DRIVE` と `TRAFFIC_UNAWARE` を指定して、距離（m）と時間（秒）の有向行列を取得します。コードは応答の出発地・目的地インデックスでセルを埋め、同一地点の対角セルを 0 とします。小数秒は切り上げます。
+
+拠点を含む地点数を $n$ とすると、リクエストは $n^2$ 要素です。実装の範囲は 2～25 地点、最大625要素です。確認プロンプトがあるプログラムは、要素数と座標の送信可否を確認してから `yes` を入力してください。`src/test_google_routes.py` は実行またはインポートすると確認なしで固定座標の1要素を送るため、通常のテストから除外します。[Google の Routes API ドキュメント](https://developers.google.com/maps/documentation/routes/compute_route_matrix)
+
+## CVRP・VRPTW の数理モデル
+
+デポを $0$、顧客を $i=1,\dots,n$、車両を $k$、辺 $i\to j$ を車両 $k$ が使うとき $x_{ijk}=1$ とします。需要を $q_i$、車両容量を $Q_k$、辺コストを $c_{ij}$ とします。
+
+$$
+\min \sum_{k,i,j} c_{ij}x_{ijk}
+$$
+
+顧客の出辺は全車両を通じて1本（$\sum_{k,j}x_{ijk}=1$）で、車両ごとに各顧客の入辺と出辺が釣り合います。使用車両の経路はデポから出発してデポに戻り、デポにつながらない部分巡回は許しません。容量制約は $\sum_{i>0,j} q_i x_{ijk}\le Q_k$ です。実装では OR-Tools の RoutingModel と Capacity 次元で経路・容量を扱います。
+
+- **CVRP**（容量制約付き配送経路問題）では、PostGIS 版の $c_{ij}$ は四捨五入した測地距離（m）です。比較版は同一の Google 行列を使って、道路距離（m）と走行時間（秒）を別々に最小化します。
+- **VRPTW**（時間窓付き配送経路問題）では、Google の秒数を辺ごとに分へ切り上げた $t_{ij}$ を目的関数のコストに使います。顧客の作業開始時刻を $T_i$、作業時間を $s_i$、時間窓を $[a_i,b_i]$ とすると、$a_i\le T_i\le b_i$ です。使う辺では $T_j=T_i+s_i+t_{ij}+w_i$、待ち時間 $0\le w_i\le540$ とします。車両ごとのデポ出発・帰着は 08:00～17:00 で、コードは出発・帰着時刻を Time 次元の finalizer で最小化します。作業と待ち時間は時刻の制約に反映され、目的関数は走行時間の合計です。
+
+CVRP は5秒、VRPTW は10秒の探索時間制限で、いずれも Guided Local Search を使用します。出力は制限時間内に得られた解で、最適性の保証はありません。PostGIS 版は最小 ID のデポを全車両に使います。Google 行列を使う処理は拠点1件を要求し、比較版と VRPTW では全車両の出発・帰着拠点 ID が1である必要があります。
+
+## 実行方法
+
+仮想環境を有効にした状態でリポジトリルートから実行します。STEP 2 のレポートは後述の専用コマンドで生成します。
+
+| コマンド | 処理 | 外部 API |
+| --- | --- | --- |
+| `python test_db.py` | PostgreSQL 接続と PostGIS 関数を確認 | なし |
+| `python src/solve_vrp.py` | PostGIS 距離で CVRP を解く | なし |
+| `python src/google_matrix.py` | 道路距離・走行時間行列を表示 | `yes` で呼び出し |
+| `python src/compare_vrp.py` | 道路距離最小と走行時間最小を比較 | `yes` で1回取得 |
+| `python src/solve_vrptw.py` | 容量と時間窓を制約に走行時間を最小化 | `yes` で呼び出し |
+| `python src/test_google_routes.py` | 固定座標1組で疎通確認 | 即時呼び出し |
+
+## v0.2.0 配送計画レポート
+
+独立に作成した、保存・表示の権限がある行列から VRPTW を解きます。サンプルは合成データです。ローカル HTML と GeoJSON の生成に API キーや DB 接続は不要です。
+
+```bash
+scm_report_dir=$(mktemp -d)
+python src/delivery_plan.py solve tests/fixtures/delivery_scenario.json "$scm_report_dir/plan"
+```
+
+- `report.html` をブラウザーで開くと、訪問順の略図、車両別スケジュール、走行・待機・作業のガントチャート、走行距離・時間・積載率が表示されます。
+- `stops.geojson` と `routes.geojson` を QGIS のベクターレイヤーとして読み込みます。座標は WGS 84（EPSG:4326）の経度・緯度です。車両 ID と訪問順・区間の属性を使えます。経路形状は地点間の直線です。
+- `plan.json` は保存用の計画データと同じ構造です。出力先は既存の親ディレクトリ内に作成します。実業務データの出力先は Git 管理外に指定してください。
+
+入力 JSON の `nodes` はデポ ID 1 を先頭に並べ、顧客 ID が重複しないようにします。`vehicles` は出発・帰着デポ ID を指定します。`distance_m` と `duration_s` はノード順の正方行列、対角は 0 です。距離は m、走行時間は秒、時間窓と作業時間は分です。`input_source` の `independent` は、利用権限のある独立した行列を示します。Google の行列をこの入力に転用せず、別途適用される条件を確認してください。[Google Routes API のポリシー](https://developers.google.com/maps/documentation/routes/policies)
+
+### PostgreSQL への保存と再出力
+
+新規の検証用 DB で SQL マイグレーションを適用し、`.env` をその接続先に設定します。既存 DB に適用する場合は個別に承認を得てください。保存には `public.delivery_plans` の INSERT と SELECT 権限、再出力には SELECT 権限が必要です。
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -h localhost -U scm_app -d scm_sandbox -f sql/migrations/002_delivery_plans.sql
+python src/delivery_plan.py solve tests/fixtures/delivery_scenario.json "$scm_report_dir/saved" --save
+```
+
+表示された計画 ID を指定して再出力します。
+
+```bash
+python src/delivery_plan.py export PLAN_ID "$scm_report_dir/reloaded"
+```
+
+同じ内容の計画を保存すると同じ計画 ID になります。保存はトランザクション内で実行し、同じ ID の保存で行は重複しません。
+
+## テスト方法
+
+通常の確認は API 呼び出しなしで行えます。
+
+```bash
+python -m pip check
+python -m compileall -q test_db.py src
+PGOPTIONS='-c default_transaction_read_only=on' python test_db.py
+PGOPTIONS='-c default_transaction_read_only=on' python src/solve_vrp.py
+printf 'no\n' | PGOPTIONS='-c default_transaction_read_only=on' python src/solve_vrptw.py
+```
+
+最後のコマンドは DB から時間窓を読み、課金確認で終了します。比較版や行列表示も `no` で入力読込まで確認できます。DB テストの出力には接続先 DB 名やロール名が、配送プログラムの出力には地点名などが含まれ得るため、共有前に確認してください。VRPTW の計算を単体で確認するには `solve_vrptw()` に合成ノード、車両、秒の行列を渡します。行列処理のテストには `requests.post` のモックを使えます。リポジトリ全体を無指定でテスト収集すると、`test_google_routes.py` がインポートされる場合があります。
+
+STEP 2 の自動テストは実 API を呼び出しません。
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v
+```
+
+DB 保存テストを含める場合は、専用の空のテスト DB に `002_delivery_plans.sql` を適用し、テスト実行時だけ `SCM_TEST_DATABASE_URL` を指定してください。このテストは計画を実際に INSERT するため、共有 DB には向けないでください。
+
+## Git・GitHub
+
+[GitHub リポジトリ](https://github.com/lanhu1971/UbuntuHome) の既定の作業対象は `main`、既存リリースタグは `v0.1.0` です。変更前に `git status -sb` と `git log -5 --oneline` を確認し、必要に応じて `git fetch origin` でリモートとの差を確認します。コミット前には `git diff` と追加予定のファイルをレビューし、`git check-ignore .env .venv sql/backup/` と `git ls-files` で機密ファイルの除外を確認します。
+
+承認後に対象ファイルを明示して `git add` し、`git diff --cached` で内容を確認して `git commit` します。`git push origin main` の後は `git ls-remote origin refs/heads/main` をローカルのコミット ID と比較します。強制 push や既存タグの移動は禁止です。
+
+## 開発ロードマップ
+
+| STEP | バージョン | 目標 |
+| --- | --- | --- |
+| 1 | v0.1.0 | 開発環境と配送最適化 |
+| 2 | v0.2.0 | 配送計画の可視化 |
+| 3 | v0.3.0 | 高度な配送最適化 |
+| 4 | v0.4.0 | 道路ネットワーク最適化 |
+| 5 | v0.5.0 | 拠点配置最適化 |
+| 6 | v1.0.0 | SCM 統合 Web システム |
+
+[ロードマップと v0.2.0 開発計画](ROADMAP.md)、[変更履歴](CHANGELOG.md)、[設計・テスト仕様](docs/design.md)、[開発ログ](docs/development-log.md)を参照してください。
+
+AI エージェント向けの手順は [SKILL.md](SKILL.md)、ツール別の指示は [AGENTS.md](AGENTS.md) と [CLAUDE.md](CLAUDE.md) を参照してください。

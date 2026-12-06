@@ -1,0 +1,14 @@
+{
+  "input_source": "independent",
+  "nodes": [
+    {"id": 1, "name": "デモ拠点", "lon": 135.5, "lat": 34.7, "demand": 0, "service_time": 0, "tw_start": 480, "tw_end": 1020},
+    {"id": 2, "name": "顧客 A", "lon": 135.52, "lat": 34.71, "demand": 2, "service_time": 10, "tw_start": 510, "tw_end": 515},
+    {"id": 3, "name": "顧客 B", "lon": 135.48, "lat": 34.72, "demand": 2, "service_time": 15, "tw_start": 570, "tw_end": 575}
+  ],
+  "vehicles": [
+    {"id": 1, "name": "デモ車両", "capacity": 4, "start_depot_id": 1, "end_depot_id": 1},
+    {"id": 2, "name": "予備車両", "capacity": 0, "start_depot_id": 1, "end_depot_id": 1}
+  ],
+  "distance_m": [[0, 2200, 2900], [2300, 0, 4200], [3100, 4300, 0]],
+  "duration_s": [[0, 299, 361], [301, 0, 419], [480, 420, 0]]
+}

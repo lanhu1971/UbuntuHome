@@ -79,7 +79,7 @@ def prepare_nodes():
     return nodes
 
 
-def solve_vrptw(nodes, vehicles, duration_seconds):
+def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False):
     n = len(nodes)
     v = len(vehicles)
 
@@ -134,6 +134,11 @@ def solve_vrptw(nodes, vehicles, duration_seconds):
             nodes[node_id]["tw_end"],
         )
 
+    if capture_schedule:
+        for node_id in range(1, n):
+            index = manager.NodeToIndex(node_id)
+            routing.AddVariableMinimizedByFinalizer(time_dim.CumulVar(index))
+
     for vehicle_id in range(v):
         start = routing.Start(vehicle_id)
         end = routing.End(vehicle_id)
@@ -187,6 +192,7 @@ def solve_vrptw(nodes, vehicles, duration_seconds):
         return
 
     total_travel = 0
+    schedules = []
 
     print("\n========== VRPTW SOLUTION ==========")
 
@@ -194,6 +200,7 @@ def solve_vrptw(nodes, vehicles, duration_seconds):
         index = routing.Start(vehicle_id)
         route_load = 0
         route_travel = 0
+        schedule = []
 
         print(f"\n{vehicle['vehicle_name']}")
 
@@ -202,6 +209,11 @@ def solve_vrptw(nodes, vehicles, duration_seconds):
             node = nodes[node_id]
             time_var = time_dim.CumulVar(index)
             arrival = solution.Min(time_var)
+
+            if capture_schedule:
+                if arrival != solution.Max(time_var):
+                    raise RuntimeError("Schedule time is not fixed")
+                schedule.append((node_id, arrival))
 
             next_index = solution.Value(
                 routing.NextVar(index)
@@ -218,7 +230,13 @@ def solve_vrptw(nodes, vehicles, duration_seconds):
             route_travel += travel[node_id][next_id]
             index = next_index
 
-        finish = solution.Min(time_dim.CumulVar(index))
+        finish_var = time_dim.CumulVar(index)
+        finish = solution.Min(finish_var)
+        if capture_schedule:
+            if finish != solution.Max(finish_var):
+                raise RuntimeError("Return time is not fixed")
+            schedule.append((0, finish))
+            schedules.append(schedule)
         print(f"  {hhmm(finish)}  {nodes[0]['name']} (return)")
         print(f"  Load: {route_load}/{vehicle['capacity']}")
         print(f"  Driving time: {route_travel} min")
@@ -227,6 +245,8 @@ def solve_vrptw(nodes, vehicles, duration_seconds):
 
     print(f"\nTotal driving time: {total_travel} min")
     print("All customer time windows satisfied.")
+    if capture_schedule:
+        return schedules
 
 
 def main():

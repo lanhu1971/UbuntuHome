@@ -1,0 +1,263 @@
+
+"""
+VRPTW with Google Maps travel times and PostgreSQL/PostGIS.
+
+Time unit: minutes since midnight.
+Time windows constrain arrival/service start time.
+Service time is included in transit to the next node.
+"""
+
+from ortools.constraint_solver import pywrapcp, routing_enums_pb2
+from sqlalchemy import text
+
+from google_matrix import get_engine, get_google_matrix, load_locations
+
+DEPOT_OPEN = 8 * 60
+DEPOT_CLOSE = 17 * 60
+MAX_WAIT = 9 * 60
+
+
+def hhmm(minutes):
+    minutes = int(minutes)
+    return f"{minutes // 60:02d}:{minutes % 60:02d}"
+
+
+def load_customer_details():
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(text("""
+                SELECT customer_id, customer_name, demand,
+                       service_time, tw_start, tw_end
+                FROM customers
+                ORDER BY customer_id
+            """)).mappings().all()
+            return [dict(row) for row in rows]
+    finally:
+        engine.dispose()
+
+
+def load_vehicles():
+    engine = get_engine()
+    try:
+        with engine.connect() as conn:
+            rows = conn.execute(text("""
+                SELECT vehicle_id, vehicle_name, capacity,
+                       start_depot_id, end_depot_id
+                FROM vehicles
+                ORDER BY vehicle_id
+            """)).mappings().all()
+            return [dict(row) for row in rows]
+    finally:
+        engine.dispose()
+
+
+def prepare_nodes():
+    nodes = load_locations()
+    customers = load_customer_details()
+
+    if len(nodes) != len(customers) + 1:
+        raise ValueError("Node/customer count mismatch")
+
+    nodes[0]["service_time"] = 0
+    nodes[0]["tw_start"] = DEPOT_OPEN
+    nodes[0]["tw_end"] = DEPOT_CLOSE
+
+    for node, customer in zip(nodes[1:], customers):
+        if node["name"] != customer["customer_name"]:
+            raise ValueError("Customer ordering mismatch")
+
+        node["service_time"] = int(customer["service_time"])
+        node["tw_start"] = int(customer["tw_start"])
+        node["tw_end"] = int(customer["tw_end"])
+
+        if node["service_time"] < 0:
+            raise ValueError("Negative service time")
+        if node["tw_start"] > node["tw_end"]:
+            raise ValueError("Invalid time window")
+
+    return nodes
+
+
+def solve_vrptw(nodes, vehicles, duration_seconds):
+    n = len(nodes)
+    v = len(vehicles)
+
+    if v == 0:
+        raise ValueError("No vehicles found")
+
+    if any(
+        vehicle["start_depot_id"] != 1
+        or vehicle["end_depot_id"] != 1
+        for vehicle in vehicles
+    ):
+        raise ValueError("This demo requires depot_id=1")
+
+    # Round each travel time up to a whole minute.
+    travel = [
+        [(int(seconds) + 59) // 60 for seconds in row]
+        for row in duration_seconds
+    ]
+
+    manager = pywrapcp.RoutingIndexManager(n, v, 0)
+    routing = pywrapcp.RoutingModel(manager)
+
+    def travel_callback(from_index, to_index):
+        i = manager.IndexToNode(from_index)
+        j = manager.IndexToNode(to_index)
+        return travel[i][j]
+
+    travel_id = routing.RegisterTransitCallback(travel_callback)
+    routing.SetArcCostEvaluatorOfAllVehicles(travel_id)
+
+    def time_callback(from_index, to_index):
+        i = manager.IndexToNode(from_index)
+        j = manager.IndexToNode(to_index)
+        return travel[i][j] + nodes[i]["service_time"]
+
+    time_id = routing.RegisterTransitCallback(time_callback)
+
+    routing.AddDimension(
+        time_id,
+        MAX_WAIT,
+        DEPOT_CLOSE,
+        False,
+        "Time",
+    )
+
+    time_dim = routing.GetDimensionOrDie("Time")
+
+    for node_id in range(1, n):
+        index = manager.NodeToIndex(node_id)
+        time_dim.CumulVar(index).SetRange(
+            nodes[node_id]["tw_start"],
+            nodes[node_id]["tw_end"],
+        )
+
+    for vehicle_id in range(v):
+        start = routing.Start(vehicle_id)
+        end = routing.End(vehicle_id)
+
+        time_dim.CumulVar(start).SetRange(
+            DEPOT_OPEN, DEPOT_CLOSE
+        )
+        time_dim.CumulVar(end).SetRange(
+            DEPOT_OPEN, DEPOT_CLOSE
+        )
+
+        routing.AddVariableMinimizedByFinalizer(
+            time_dim.CumulVar(start)
+        )
+        routing.AddVariableMinimizedByFinalizer(
+            time_dim.CumulVar(end)
+        )
+
+    def demand_callback(index):
+        node_id = manager.IndexToNode(index)
+        return int(nodes[node_id]["demand"])
+
+    demand_id = routing.RegisterUnaryTransitCallback(
+        demand_callback
+    )
+
+    routing.AddDimensionWithVehicleCapacity(
+        demand_id,
+        0,
+        [int(vehicle["capacity"]) for vehicle in vehicles],
+        True,
+        "Capacity",
+    )
+
+    params = pywrapcp.DefaultRoutingSearchParameters()
+    params.first_solution_strategy = (
+        routing_enums_pb2.FirstSolutionStrategy
+        .PARALLEL_CHEAPEST_INSERTION
+    )
+    params.local_search_metaheuristic = (
+        routing_enums_pb2.LocalSearchMetaheuristic
+        .GUIDED_LOCAL_SEARCH
+    )
+    params.time_limit.seconds = 10
+
+    solution = routing.SolveWithParameters(params)
+
+    if solution is None:
+        print("No feasible VRPTW solution found.")
+        print("Check customer windows, capacity, and travel times.")
+        return
+
+    total_travel = 0
+
+    print("\n========== VRPTW SOLUTION ==========")
+
+    for vehicle_id, vehicle in enumerate(vehicles):
+        index = routing.Start(vehicle_id)
+        route_load = 0
+        route_travel = 0
+
+        print(f"\n{vehicle['vehicle_name']}")
+
+        while not routing.IsEnd(index):
+            node_id = manager.IndexToNode(index)
+            node = nodes[node_id]
+            time_var = time_dim.CumulVar(index)
+            arrival = solution.Min(time_var)
+
+            next_index = solution.Value(
+                routing.NextVar(index)
+            )
+            next_id = manager.IndexToNode(next_index)
+
+            print(
+                f"  {hhmm(arrival)}  "
+                f"{node['name']} "
+                f"(service={node['service_time']} min)"
+            )
+
+            route_load += int(node["demand"])
+            route_travel += travel[node_id][next_id]
+            index = next_index
+
+        finish = solution.Min(time_dim.CumulVar(index))
+        print(f"  {hhmm(finish)}  {nodes[0]['name']} (return)")
+        print(f"  Load: {route_load}/{vehicle['capacity']}")
+        print(f"  Driving time: {route_travel} min")
+
+        total_travel += route_travel
+
+    print(f"\nTotal driving time: {total_travel} min")
+    print("All customer time windows satisfied.")
+
+
+def main():
+    nodes = prepare_nodes()
+    vehicles = load_vehicles()
+
+    print("=== VRPTW Input ===")
+    print("Depot:", hhmm(DEPOT_OPEN), "-", hhmm(DEPOT_CLOSE))
+
+    for node in nodes[1:]:
+        print(
+            f"{node['name']}: "
+            f"{hhmm(node['tw_start'])}-"
+            f"{hhmm(node['tw_end'])}, "
+            f"demand={node['demand']}, "
+            f"service={node['service_time']} min"
+        )
+
+    elements = len(nodes) ** 2
+    answer = input(
+        f"\nRequest {elements} billable Google Maps "
+        "route elements? [yes/no]: "
+    )
+
+    if answer.strip().lower() != "yes":
+        print("Cancelled.")
+        return
+
+    _, duration_seconds = get_google_matrix(nodes)
+    solve_vrptw(nodes, vehicles, duration_seconds)
+
+
+if __name__ == "__main__":
+    main()

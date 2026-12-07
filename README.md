@@ -204,6 +204,7 @@ python src/delivery_plan.py solve tests/fixtures/delivery_scenario.json "$scm_re
 
 - `report.html` をブラウザーで開くと、訪問順の略図、車両別スケジュール、走行・待機・作業のガントチャート、走行距離・時間・積載率が表示されます。
 - `stops.geojson` と `routes.geojson` を QGIS のベクターレイヤーとして読み込みます。座標は WGS 84（EPSG:4326）の経度・緯度です。車両 ID と訪問順・区間の属性を使えます。経路形状は地点間の直線です。
+- QGIS 3.34.4 で確認済みです。「レイヤ」→「レイヤを追加」→「ベクタレイヤを追加」から両 GeoJSON を読み込み、属性テーブルで車両 ID と訪問順を確認できます。
 - `plan.json` は保存用の計画データと同じ構造です。出力先は既存の親ディレクトリ内に作成します。実業務データの出力先は Git 管理外に指定してください。
 
 入力 JSON の `nodes` はデポ ID 1 を先頭に並べ、顧客 ID が重複しないようにします。`vehicles` は出発・帰着デポ ID を指定します。`distance_m` と `duration_s` はノード順の正方行列、対角は 0 です。距離は m、走行時間は秒、時間窓と作業時間は分です。`input_source` の `independent` は、利用権限のある独立した行列を示します。Google の行列をこの入力に転用せず、別途適用される条件を確認してください。[Google Routes API のポリシー](https://developers.google.com/maps/documentation/routes/policies)

@@ -4,6 +4,8 @@
 
 Run two examples with synthetic data: a single-echelon **candidate site → customer** model and a two-echelon **factory → distribution center (DC) → customer** model. Excel, PostgreSQL, and a Google API key are unnecessary.
 
+See the [facility location formulations](design.en.md#facility-location-model-v030) for the equations and their implementation.
+
 ## 1. Open the project in VS Code
 
 Open the repository using **File → Open Folder**, then choose **Terminal → New Terminal**. Run the following from the repository root. The setup reuses the existing `.venv` if present.

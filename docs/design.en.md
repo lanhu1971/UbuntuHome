@@ -32,9 +32,36 @@ See the [architecture](../README.en.md#system-architecture), [database schema an
 
 Let $j$ index candidate facilities and $i$ index customers. The binary variables $y_j$ and $x_{ij}$ represent opening a site and assigning a customer. Demand is $q_i$, transport cost per unit of demand is $c_{ij}$, fixed opening cost is $f_j$, and site capacity is $Q_j$.
 
-- Both models require $\sum_j x_{ij}=1$ and $x_{ij}\le y_j$. Each customer's demand goes to one open facility.
-- P-median requires $\sum_j y_j=p$ and minimizes $\sum_{i,j}q_i c_{ij}x_{ij}$.
-- The capacitated model requires $\sum_i q_i x_{ij}\le Q_jy_j$ at each site and minimizes $\sum_{i,j}q_i c_{ij}x_{ij}+\sum_j f_jy_j$.
+### Single-echelon formulation
+
+Let $I$ be the customers and $J$ be the candidate facilities. Both models use the following assignment constraints.
+
+$$
+\begin{aligned}
+\sum_{j\in J} x_{ij} &= 1 && \forall i\in I,\\
+x_{ij} &\le y_j && \forall i\in I,\ j\in J,\\
+x_{ij},y_j &\in \{0,1\} && \forall i\in I,\ j\in J.
+\end{aligned}
+$$
+
+P-median fixes the number of open sites at $p$ and minimizes demand-weighted transport cost. This mode omits capacity and fixed opening costs.
+
+$$
+\min \sum_{i\in I}\sum_{j\in J} q_i c_{ij}x_{ij}
+\qquad \text{s.t.}\qquad \sum_{j\in J}y_j=p.
+$$
+
+The capacitated model chooses the number of sites and minimizes transport plus fixed opening costs subject to site capacity.
+
+$$
+\min \left(
+\sum_{i\in I}\sum_{j\in J} q_i c_{ij}x_{ij}+\sum_{j\in J} f_j y_j
+\right)
+\qquad \text{s.t.}\qquad
+\sum_{i\in I}q_i x_{ij}\le Q_jy_j \quad \forall j\in J.
+$$
+
+These expressions correspond to the [CP-SAT implementation](../src/facility_location.py).
 
 Use unique string IDs, positive integer demand, and nonnegative integer transport costs for every customer–facility pair. Use the same currency unit for fixed costs and demand-weighted transport costs. The default search limit is 10 seconds. JSON status `OPTIMAL` denotes proven optimality and `FEASIBLE` denotes a solution with unproven optimality. `INFEASIBLE` and `UNKNOWN` contain no assignments.
 
@@ -42,8 +69,59 @@ Use unique string IDs, positive integer demand, and nonnegative integer transpor
 
 Binary variables $u_i,v_j$ open factory $i$ and DC $j$. Nonnegative continuous variables $x_{ij}$ ship from factory to DC, and $z_{jk}$ ship from DC to customer $k$. The objective minimizes factory and DC fixed costs plus inbound and outbound transportation costs.
 
-- Total factory shipments are bounded by capacity times the opening flag.
-- Shipments to each customer equal its demand.
-- Each DC balances inbound and outbound flows, and its outbound flow is bounded by capacity times its opening flag. If no capacity is provided, total demand is a valid upper bound under exact demand satisfaction and zero DC inventory. This replaces the fixed Big-M from the Excel example.
+Let $I$ be the factories, $J$ the DCs, and $K$ the customers.
+
+| Symbol | Meaning |
+| --- | --- |
+| $F_i,G_j$ | Factory and DC fixed opening costs |
+| $a_{ij},b_{jk}$ | Unit shipment costs from factory to DC and from DC to customer |
+| $A_i,C_j$ | Factory production and DC throughput capacities |
+| $d_k,D$ | Customer demand and total demand |
+
+### Objective function
+
+$$
+\min \left(
+\sum_{i\in I} F_i u_i
++ \sum_{j\in J} G_j v_j
++ \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij}
++ \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk}
+\right).
+$$
+
+### Constraints
+
+$$
+\begin{aligned}
+\sum_{j\in J} x_{ij} &\le A_i u_i && \forall i\in I,\\
+\sum_{j\in J} z_{jk} &= d_k && \forall k\in K,\\
+\sum_{i\in I} x_{ij} &= \sum_{k\in K} z_{jk} && \forall j\in J,\\
+\sum_{k\in K} z_{jk} &\le B_j v_j && \forall j\in J,\\
+u_i,v_j &\in \{0,1\}, \qquad x_{ij},z_{jk}\ge 0
+&& \forall i\in I,\ j\in J,\ k\in K.
+\end{aligned}
+$$
+
+$$
+D=\sum_{k\in K} d_k,\qquad
+B_j=\begin{cases}
+\min(C_j,D) & \text{if } C_j \text{ is specified},\\
+D & \text{otherwise}.
+\end{cases}
+$$
+
+The constraints enforce factory capacity, exact customer demand, DC flow conservation, and DC throughput linked to DC opening. $B_j$ is the effective DC capacity. Exact demand fulfillment bounds each DC's outbound flow by total demand $D$. Use the smaller of the specified capacity and $D$, or use $D$ when capacity is omitted. Multiple DCs can supply the same customer.
+
+The implementation also bounds each leg by $x_{ij}\le\min(A_i,B_j)$ and $z_{jk}\le\min(B_j,d_k)$, as implied by the model. Binary openings and continuous flows make this a mixed-integer linear program (MILP). [OR-Tools SCIP implementation](../src/scm_solver_examples.py)
 
 Input JSON includes `factories` (`id`, `capacity`, `fixed_cost`), `distribution_centers` (`id`, optional `capacity`, `fixed_cost`), `customers` (`id`, `demand`), and complete `inbound_unit_cost` and `outbound_unit_cost` matrices. The solver reports open and closed factories and DCs, leg quantities, and cost breakdown. In the Excel reference, C34 is total cost, C35–C38 are the four cost components, D19:D24 and D28:D30 are opening flags, and J19:L24 and J28:L30 are flow variables.
+
+### Synthetic solution checks
+
+| Model | Optimal solution check |
+| --- | --- |
+| P-median | Open the east site only. Transport costs are $4\times5+3\times2=26$. |
+| Capacitated single-echelon | Assign 4 units to west and 3 to east. Transport costs are $4\times1+3\times2=10$ and fixed costs are $4+6=10$, for a total of 20. |
+| Two-echelon | Open factories `f1` and `f2` and DCs `dc1` and `dc2`. The four cost components are 22, 7, 10, and 12, for a total of 51. |
+
+All three synthetic scenarios returned `OPTIMAL`. The Excel reference's reported network optimum of 2,193,900 remains unverified without the original cost and capacity tables. [Execution and verification guide](facility-location-guide.en.md)

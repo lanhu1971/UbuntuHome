@@ -230,6 +230,8 @@ python src/delivery_plan.py export PLAN_ID "$scm_report_dir/reloaded"
 
 ## v0.3.0 拠点配置最適化（開発中）
 
+[VS Code での拠点配置最適化の利用手順](docs/facility-location-guide.md)
+
 合成シナリオから開設拠点と顧客の割り当てを求め、JSON を標準出力に出します。DB 接続や外部 API は不要です。
 
 ```bash

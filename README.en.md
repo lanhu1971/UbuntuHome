@@ -207,6 +207,8 @@ Identical plan contents produce the same plan ID. The transactional save avoids 
 
 ## v0.3.0 facility location optimization (in development)
 
+[Step-by-step facility location guide for VS Code](docs/facility-location-guide.en.md)
+
 Select facilities and allocate customers from a synthetic scenario. The CLI writes JSON to standard output and needs no database or external API.
 
 ```bash

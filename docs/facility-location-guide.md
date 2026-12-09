@@ -1,0 +1,112 @@
+# 拠点配置最適化の利用手順
+
+日本語 · [English](facility-location-guide.en.md)
+
+この手順では、合成データで単段階の**候補拠点→顧客**と、二段階の**工場→DC（配送センター）→顧客**を計算します。実行に Excel、PostgreSQL、Google API キーは不要です。
+
+## 1. VS Code と Python の準備
+
+VS Code の「ファイル」→「フォルダーを開く」で SCM リポジトリを開きます。「ターミナル」→「新しいターミナル」を選び、リポジトリのルートで次を実行します。既存の `.venv` がある場合は作成を省略します。
+
+```bash
+cd /home/lanhu/workspace/scm-optimization
+test -d .venv || python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+scm_output=$(mktemp -d /tmp/scm-facility.XXXXXX)
+printf '%s\n' "$scm_output"
+```
+
+以下は同じターミナルで実行します。`scm_output` は今回の JSON を保存する一時フォルダーです。
+
+## 2. 計算例1　単段階の拠点配置
+
+[単段階の入力 JSON](../tests/fixtures/facility_scenario.json) を開きます。候補は `west` と `east`、顧客需要は `customer-a` が4、`customer-b` が3です。
+
+| 入力項目 | 設定内容 |
+| --- | --- |
+| `facilities` | 候補の一意な文字列 ID、容量 `capacity`、固定費 `fixed_cost` |
+| `customers` | 顧客の一意な文字列 ID、正の整数需要 `demand` |
+| `unit_transport_cost` | 顧客 × 候補拠点すべての単位需要あたり輸送費 |
+| `p` | P-Median で開設する拠点数 |
+
+同じ入力を2通りの条件で計算します。P-Median は開設数を固定し、輸送費を最小化します。容量制約付きモデルは拠点容量の範囲で、輸送費と固定費の合計を最小化します。いずれも各顧客の全需要を一つの開設拠点に割り当てます。
+
+```bash
+python src/facility_location.py tests/fixtures/facility_scenario.json --mode p-median > "$scm_output/p-median.json"
+python src/facility_location.py tests/fixtures/facility_scenario.json --mode capacitated > "$scm_output/capacitated.json"
+code --reuse-window "$scm_output/p-median.json" "$scm_output/capacitated.json"
+```
+
+| モード | 開設拠点と顧客の割り当て | 輸送費 | 固定費 | 総費用 |
+| --- | --- | ---: | ---: | ---: |
+| P-Median（`p=1`） | `east` に両顧客、需要合計7 | 26 | 0 | 26 |
+| 容量制約付き | `west` に A の4、`east` に B の3 | 10 | 10 | 20 |
+
+JSON の `status` が `OPTIMAL`、`facilities` に選ばれた拠点、`assignments` に顧客ごとの割り当てが出ることを確認します。容量制約付きでは、`assigned_demand` が `capacity` 以下であることも確認します。P-Median の固定費0は、このモードで固定費を目的関数に含めないことを示します。
+
+## 3. 計算例2　二段階の拠点配置
+
+[二段階の入力 JSON](../tests/fixtures/two_echelon_scenario.json) を開きます。候補工場・DC は各3拠点、顧客需要は `a=7`、`b=3` です。工場・DC の開閉と両区間の出荷量を同時に決めます。顧客は複数 DC から需要を満たせます。
+
+| 入力項目 | 設定内容 |
+| --- | --- |
+| `factories` | 工場の ID、生産容量、固定費 |
+| `distribution_centers` | DC の ID、固定費、任意の容量。容量省略時は総需要を上限に使用 |
+| `customers` | 顧客 ID と需要 |
+| `inbound_unit_cost` | 工場 × DC の全区間の単位輸送費 |
+| `outbound_unit_cost` | DC × 顧客の全区間の単位輸送費 |
+
+```bash
+python src/scm_solver_examples.py network tests/fixtures/two_echelon_scenario.json > "$scm_output/facility-network-result.json"
+code --reuse-window "$scm_output/facility-network-result.json"
+```
+
+| 種別 | 開設 | 閉鎖 |
+| --- | --- | --- |
+| 工場 | `f1`、`f2` | `f3` |
+| DC | `dc1`、`dc2` | `dc3` |
+
+- `status` は `OPTIMAL`、`total_cost` は **51** です。内訳は工場固定費22、DC 固定費7、入荷輸送費10、出荷輸送費12です。
+- `inbound` では `f1 → dc1` が6、`f2 → dc2` が4です。
+- `outbound` では `dc1 → a` が6、`dc2 → a` が1、`dc2 → b` が3です。DC ごとに入荷と出荷が一致し、顧客 a は7、顧客 b は3を受け取ります。
+
+Excel 資料にある総費用 **2,193,900** は別シナリオの値です。元の工場・DC 固定費、容量、輸送費の表が未提供のため、この値の再現は未確認です。
+
+## 4. 自分の条件で再計算する
+
+サンプルをコピーして編集します。固定費と輸送費は同じ通貨単位にそろえ、拠点を追加・削除する場合は対応する費用表の行・列も更新します。単段階の需要、容量、費用には整数を指定します。
+
+```bash
+cp tests/fixtures/facility_scenario.json "$scm_output/my-facilities.json"
+cp tests/fixtures/two_echelon_scenario.json "$scm_output/my-network.json"
+code --reuse-window "$scm_output/my-facilities.json" "$scm_output/my-network.json"
+```
+
+編集して保存後、再実行します。開設数を固定して比較する場合は、最初のコマンドで `--mode p-median` を指定します。
+
+```bash
+python src/facility_location.py "$scm_output/my-facilities.json" --mode capacitated > "$scm_output/my-facilities-result.json"
+python src/scm_solver_examples.py network "$scm_output/my-network.json" > "$scm_output/my-network-result.json"
+code --reuse-window "$scm_output/my-facilities-result.json" "$scm_output/my-network-result.json"
+```
+
+`OPTIMAL` は最適性が証明された解、`FEASIBLE` は実行可能で最適性が未証明の解です。`INFEASIBLE` の場合は、需要を供給容量内で満たせるか確認してください。単段階モデルでは一つの顧客需要を複数拠点に分割できません。探索上限は既定で10秒で、必要に応じて `--time-limit 60` のように指定できます。
+
+## 5. テストを実行する
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -p 'test_facility_location.py' -v
+PYTHONPATH=src python -m unittest discover -s tests -p 'test_scm_solver_examples.py' -v
+```
+
+単段階4件、二段階と利益最大化の参照例で3件が合格します。必要な結果ファイルは一時フォルダーから保存先へコピーしてください。実業務データは Git 管理外に保存します。
+
+### 参考　Excel 資料の利益最大化 LP
+
+```bash
+python src/scm_solver_examples.py shipment
+```
+
+`status` は `OPTIMAL`、出荷量は店舗 A が30、店舗 B が20、最大利益は 7,200 です。浮動小数点の丸めにより、出荷量は 30 や 20 に近い小数として表示される場合があります。

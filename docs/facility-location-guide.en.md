@@ -1,0 +1,112 @@
+# Facility location optimization guide
+
+[日本語](facility-location-guide.md) · English
+
+Run two examples with synthetic data: a single-echelon **candidate site → customer** model and a two-echelon **factory → distribution center (DC) → customer** model. Excel, PostgreSQL, and a Google API key are unnecessary.
+
+## 1. Open the project in VS Code
+
+Open the repository using **File → Open Folder**, then choose **Terminal → New Terminal**. Run the following from the repository root. The setup reuses the existing `.venv` if present.
+
+```bash
+cd /home/lanhu/workspace/scm-optimization
+test -d .venv || python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+scm_output=$(mktemp -d /tmp/scm-facility.XXXXXX)
+printf '%s\n' "$scm_output"
+```
+
+Keep using the same terminal. `scm_output` locates the temporary directory for this run.
+
+## 2. Example 1: Single-echelon facility location
+
+Open the [single-echelon JSON fixture](../tests/fixtures/facility_scenario.json). It has two candidates, `west` and `east`, and customer demands of 4 and 3.
+
+| Input field | Meaning |
+| --- | --- |
+| `facilities` | Unique string IDs, capacities, and fixed opening costs |
+| `customers` | Unique string IDs and positive integer demands |
+| `unit_transport_cost` | Cost per demand unit for every customer–facility pair |
+| `p` | Number of sites to open in P-median mode |
+
+P-median fixes the number of open sites and minimizes transport cost. The capacitated model minimizes transport plus fixed costs subject to site capacities. Both allocate each customer's full demand to one open site.
+
+```bash
+python src/facility_location.py tests/fixtures/facility_scenario.json --mode p-median > "$scm_output/p-median.json"
+python src/facility_location.py tests/fixtures/facility_scenario.json --mode capacitated > "$scm_output/capacitated.json"
+code --reuse-window "$scm_output/p-median.json" "$scm_output/capacitated.json"
+```
+
+| Mode | Open sites and assignments | Transport | Fixed | Total |
+| --- | --- | ---: | ---: | ---: |
+| P-median (`p=1`) | `east` serves both customers, demand 7 | 26 | 0 | 26 |
+| Capacitated | `west` serves A (4) and `east` serves B (3) | 10 | 10 | 20 |
+
+Check for `OPTIMAL` in `status`, selected sites in `facilities`, and customer assignments in `assignments`. In capacitated mode, `assigned_demand` should stay within `capacity`. P-median reports zero fixed cost because it omits fixed cost from its objective.
+
+## 3. Example 2: Two-echelon facility location
+
+Open the [network JSON fixture](../tests/fixtures/two_echelon_scenario.json). It has three factories, three DCs, and two customers with demands of 7 and 3. The model jointly determines opening decisions and flows on both legs. Customers can receive shipments from several DCs.
+
+| Input field | Meaning |
+| --- | --- |
+| `factories` | Factory IDs, production capacities, and fixed costs |
+| `distribution_centers` | DC IDs, fixed costs, and optional capacity. Total demand is the default capacity bound. |
+| `customers` | Customer IDs and demand |
+| `inbound_unit_cost` | Unit cost for every factory–DC pair |
+| `outbound_unit_cost` | Unit cost for every DC–customer pair |
+
+```bash
+python src/scm_solver_examples.py network tests/fixtures/two_echelon_scenario.json > "$scm_output/facility-network-result.json"
+code --reuse-window "$scm_output/facility-network-result.json"
+```
+
+| Site type | Open | Closed |
+| --- | --- | --- |
+| Factory | `f1`, `f2` | `f3` |
+| DC | `dc1`, `dc2` | `dc3` |
+
+- Expect `status: OPTIMAL` and a `total_cost` of **51**. The breakdown is factory fixed 22, DC fixed 7, inbound transport 10, and outbound transport 12.
+- `inbound` shows 6 from `f1 → dc1` and 4 from `f2 → dc2`.
+- `outbound` shows 6 from `dc1 → a`, 1 from `dc2 → a`, and 3 from `dc2 → b`. Each DC balances inbound and outbound, and customer demand is fully met.
+
+The Excel reference's **2,193,900** total belongs to a different scenario. Reproduction remains unverified without its original fixed costs, capacities, and transport rates.
+
+## 4. Run your own scenarios
+
+Copy the fixtures before editing. Use consistent currency units for fixed and transport costs. Update the cost matrices when adding or removing sites or customers. Single-echelon demands, capacities, and costs are integers.
+
+```bash
+cp tests/fixtures/facility_scenario.json "$scm_output/my-facilities.json"
+cp tests/fixtures/two_echelon_scenario.json "$scm_output/my-network.json"
+code --reuse-window "$scm_output/my-facilities.json" "$scm_output/my-network.json"
+```
+
+Save the edits and rerun. Use `--mode p-median` in the first command if you want a fixed facility count.
+
+```bash
+python src/facility_location.py "$scm_output/my-facilities.json" --mode capacitated > "$scm_output/my-facilities-result.json"
+python src/scm_solver_examples.py network "$scm_output/my-network.json" > "$scm_output/my-network-result.json"
+code --reuse-window "$scm_output/my-facilities-result.json" "$scm_output/my-network-result.json"
+```
+
+`OPTIMAL` means optimality was proven. `FEASIBLE` means a feasible solution was found with unproven optimality. For `INFEASIBLE`, check whether capacities can cover demand, including the one-facility-per-customer rule in the single-echelon model. The default search limit is 10 seconds. Override it with an option such as `--time-limit 60`.
+
+## 5. Run the tests
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -p 'test_facility_location.py' -v
+PYTHONPATH=src python -m unittest discover -s tests -p 'test_scm_solver_examples.py' -v
+```
+
+Expect four single-echelon tests and three tests for the network and reference profit LP to pass. Copy temporary results to permanent storage when needed. Keep production data outside Git.
+
+### Reference: Excel shipment-profit LP
+
+```bash
+python src/scm_solver_examples.py shipment
+```
+
+Expect `OPTIMAL`, roughly 30 units for Store A and 20 for Store B, and maximum profit of 7,200. Displayed quantities can differ slightly from integers due to floating-point rounding.

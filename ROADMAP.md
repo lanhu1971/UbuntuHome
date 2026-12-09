@@ -1,14 +1,14 @@
 # 開発ロードマップ
 
-STEP は開発の実施順です。v0.2.0 の完了後は、v0.5.0 の拠点配置最適化を先行します。各項目のバージョン名は維持します。
+STEP は開発の実施順です。v0.2.0 の完了後は、v0.3.0 の拠点配置最適化を先行します。
 
 | STEP | 目標 | 対象 |
 | --- | --- | --- |
 | 1 · v0.1.0 | 基本開発環境・配送最適化 | Python、PostgreSQL・PostGIS、Google Routes API、CVRP、VRPTW、GitHub 管理。保存済み版を基準とし、既存機能を再確認する |
 | 2 · v0.2.0 | 配送計画の可視化 | 地図、車両別スケジュール、到着・待機・作業開始／終了の表示、ガントチャート、距離・時間・積載率の集計、PostgreSQL 保存、QGIS 連携 |
-| 3 · v0.5.0 | 拠点配置最適化 | Facility Location Problem、P-Median Problem、Capacitated Facility Location Problem、配送圏域分析、需要配分、拠点固定費・輸送費の最適化、拠点統廃合シミュレーション、配送計画との統合 |
-| 4 · v0.3.0 | 高度な配送最適化 | Multi-Depot VRP、Heterogeneous Fleet VRP、Vehicle-specific Constraints、VRPTW の高度化、Pickup and Delivery Problem、車両別固定費・変動費、計画の比較評価 |
-| 5 · v0.4.0 | 道路ネットワーク最適化 | 左側駐車・左側配送、Uターン禁止、一方通行、右左折制約、有向道路ネットワークと VRP の統合、Google Routes API・OSM・OSRM・pgRouting の適用可能性比較 |
+| 3 · v0.3.0 | 拠点配置最適化 | Facility Location Problem、P-Median Problem、Capacitated Facility Location Problem、配送圏域分析、需要配分、拠点固定費・輸送費の最適化、拠点統廃合シミュレーション、配送計画との統合 |
+| 4 · v0.4.0 | 高度な配送最適化 | Multi-Depot VRP、Heterogeneous Fleet VRP、Vehicle-specific Constraints、VRPTW の高度化、Pickup and Delivery Problem、車両別固定費・変動費、計画の比較評価 |
+| 5 · v0.5.0 | 道路ネットワーク最適化 | 左側駐車・左側配送、Uターン禁止、一方通行、右左折制約、有向道路ネットワークと VRP の統合、Google Routes API・OSM・OSRM・pgRouting の適用可能性比較 |
 | 6 · v1.0.0 | SCM 統合 Web システム | Web UI、GIS 地図表示、DB 管理、最適化エンジン、シナリオ管理、KPI ダッシュボード、AI エージェント連携、SCM 意思決定支援 |
 
 ## v0.2.0 開発計画
@@ -25,4 +25,4 @@ STEP は開発の実施順です。v0.2.0 の完了後は、v0.5.0 の拠点配�
 - 計画を PostgreSQL に保存し、読込後の訪問順と集計が元の結果と一致する。途中の書き込み失敗で不完全な計画が残らない。
 - QGIS で地点と経路レイヤーを読み込み、WGS 84 の座標と車両・訪問順を確認できる。
 - 合成データの機能テストと回帰テスト、使い捨て DB の保存・再読込テストに合格する。外部地図データの表示・保存条件と、未確認の運用項目を公開前に整理する。
-- ドキュメントと変更履歴を更新し、承認済みコミットを `v0.2.0` でタグ付けする。次の STEP 3 は拠点配置最適化（v0.5.0）とし、ユーザー承認後に開始する。
+- ドキュメントと変更履歴を更新し、承認済みコミットを `v0.2.0` でタグ付けする。次の STEP 3 は拠点配置最適化（v0.3.0）とし、ユーザー承認後に開始する。

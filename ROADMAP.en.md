@@ -1,0 +1,30 @@
+# Development roadmap
+
+[日本語](ROADMAP.md) · English
+
+The steps are in implementation order. Facility location optimization (v0.3.0) follows v0.2.0.
+
+| Step | Goal | Scope |
+| --- | --- | --- |
+| 1 · v0.1.0 | Development environment and delivery optimization | Python, PostgreSQL/PostGIS, Google Routes API, CVRP, VRPTW, and GitHub. Use the tagged version as the regression baseline. |
+| 2 · v0.2.0 | Delivery plan visualization | Route map, vehicle schedules with arrival, waiting, and service times, Gantt chart, distance/time/utilization totals, PostgreSQL persistence, and QGIS integration |
+| 3 · v0.3.0 | Facility location optimization | Facility Location Problem, P-Median, capacitated facility location, service areas, demand allocation, facility and transport costs, consolidation scenarios, and delivery plan integration |
+| 4 · v0.4.0 | Advanced delivery optimization | Multi-depot VRP, heterogeneous fleets, vehicle-specific constraints, advanced VRPTW, pickup and delivery, fixed and variable vehicle costs, and plan comparison |
+| 5 · v0.5.0 | Road network optimization | Left-side parking or servicing, U-turn restrictions, one-way streets, turn constraints, directed networks, network integration with VRP, and evaluation of Google Routes API, OSM, OSRM, and pgRouting |
+| 6 · v1.0.0 | Integrated SCM web system | Web UI, GIS, database administration, optimization, scenario management, KPI dashboard, AI agent integration, and decision support |
+
+## v0.2.0 development plan
+
+1. Verify existing features with read-only database access, PostGIS CVRP, synthetic VRPTW, and mocked Google matrices. Obtain approval for any necessary live API checks.
+2. Preserve the existing CLI while defining structured route order, time, distance, and capacity outputs. Specify map accuracy, time calculations, persistence, licensing, and QGIS format. [Design and test specification](docs/design.en.md)
+3. Implement the result model, explicit export, schedule, Gantt chart, map, database migration, and QGIS integration.
+4. Test totals, infeasible cases, persistence failures and retries, display behavior, disposable database migrations, and legacy CLI commands.
+5. Document reproduction steps, known limitations, and test outcomes. Review the changes and obtain approval before committing, pushing, and publishing the tag.
+
+### Completion criteria
+
+- One plan produces a stop map, vehicle schedules with arrival, waiting and service times, a Gantt chart, and distance, driving time, and utilization. Label straight segments clearly.
+- PostgreSQL reload preserves stop order and summary values. Failed writes leave no partial plan.
+- QGIS reads the WGS 84 stop and route layers and exposes vehicle and sequence attributes.
+- Synthetic functional and regression tests and disposable database persistence tests pass. Document external map display and storage conditions and unverified operations.
+- Update the documentation and changelog and tag the approved commit as `v0.2.0`. Begin facility location optimization (Step 3, v0.3.0) after user approval.

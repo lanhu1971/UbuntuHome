@@ -1,0 +1,40 @@
+# Development log
+
+[日本語](development-log.md) · English
+
+## 2026-12-06 — Step 1 verification
+
+- Inspected PostgreSQL 16.15 and PostGIS 3.4.2 in read-only mode. The initial SQL lacked the live VRPTW time-window columns and check constraint.
+- Checked dependencies, Python syntax, live database connectivity, PostGIS CVRP, approval-prompt cancellation, mocked matrices, and synthetic VRPTW. Added seven documentation files.
+- GitHub and local `main` both pointed to `25671283b94de874f3bb669711df0f075e516059` at the time of inspection.
+
+## 2026-12-06 — Step 2 implementation and testing
+
+- Started Step 2 with user approval. Visualization and storage use independent matrices with storage rights. No live Routes API calls were made.
+- Added visit-time extraction to VRPTW for reporting, including a stop map, arrival/waiting/service schedules, a Gantt chart, totals, and point and segment layers for QGIS.
+- Changed plan identifiers to UUID v5 because Python 3.12 did not support the v8 generation argument.
+- Verified saving, reloading, duplicate prevention, and rollback in disposable PostgreSQL. Sorted object keys on export so JSONB key reordering no longer changes the output bytes.
+- Kept the existing database untouched and retained approval before commits, pushes, and release tags.
+
+### Verification results
+
+- All five synthetic and disposable PostgreSQL tests passed. The exported HTML, plan JSON, and two GeoJSON files were byte-identical after reload.
+- Headless Chrome verified vehicle selection, the schedule, and waiting intervals in the Gantt chart.
+- GDAL verified six stops, three route segments, EPSG:4326, and vehicle and stop order attributes. Native QGIS verification followed on 2026-12-07.
+- Rechecked legacy database connectivity, PostGIS CVRP, and cancellation prompts for the Google matrix, comparison, and VRPTW tools.
+
+## 2026-12-07 — Step 2 QGIS verification
+
+- Unpacked QGIS 3.34.4 (Prizren) in a temporary directory. The QGIS OGR provider read six stops and three segments. Verified EPSG:4326, geometry types, vehicle IDs, stop order, and segment order.
+- Rendered both layers in one PNG and saved and reopened the QGIS project. Verified relative GeoJSON references. Sample outputs are in `data/qgis-sample/`.
+- Saved the Google Maps screenshot and reopen link separately in `data/google-maps-sample/`. QGIS verification used the synthetic scenario.
+
+### Google road geometry preparation
+
+- Added a `computeRoutes` request for GeoJSON LineString geometry that preserves vehicle stop order from the plan JSON. The command validates input by default and sends one request only with `--request`.
+- Validates the response geometry in memory. A Google basemap and attribution are required for display in QGIS. Live API behavior and road geometry display remain unverified.
+
+## 2026-12-09 — v0.2.0 release
+
+- With user approval, published annotated tag `v0.2.0` on verified commit `b32b0bc15aaaaa0797d15aa591a1832f3f80214c` and confirmed the existing `v0.1.0` tag.
+- The release includes straight-line route display in QGIS. The Google basemap and live road route display remain unverified.

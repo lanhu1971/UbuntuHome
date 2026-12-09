@@ -1,5 +1,7 @@
 # Google マップのサンプル配送ルート保存記録
 
+日本語 · [English](README.en.md)
+
 - 保存日は 2026-12-07（日本時間）です。
 - 保存先は `/home/lanhu/workspace/scm-optimization/data/google-maps-sample/` です。
 - 経路は **拠点 → 顧客 A → 顧客 B → 拠点** です。開発用の合成シナリオの座標を使用しました。

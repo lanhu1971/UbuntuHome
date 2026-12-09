@@ -1,0 +1,245 @@
+# SCM Optimization System
+
+[日本語](README.md) · English
+
+This prototype finds delivery routes that respect vehicle capacity and delivery windows. It can compare routes optimized for road distance and driving time.
+
+## Development environment
+
+| Item | Verified value |
+| --- | --- |
+| Latest tagged release | `v0.2.0` |
+| OS | Ubuntu 24.04.4 LTS |
+| Python | 3.12.3 |
+| PostgreSQL | 16.15 |
+| PostGIS | 3.4.2 |
+| Development tools | VS Code, Codex CLI, and Claude Code are planned tools. Local installation status is unverified. |
+| Main Python dependencies | OR-Tools 9.15.6755, SQLAlchemy 2.0.54, psycopg 3.3.6, requests 2.34.2, python-dotenv 1.2.4 |
+
+See [requirements.txt](requirements.txt) for pinned versions. The live database schema and environment were checked on 2026-12-06.
+
+## System architecture
+
+```mermaid
+flowchart LR
+    DB["PostgreSQL / PostGIS"] -->|"Stops, demand, capacity, windows"| PY["Python"]
+    DB -->|"ST_Distance matrix"| PY
+    PY -->|"Stop coordinates"| API["Google Routes API"]
+    API -->|"Road distance (m), driving time (s)"| PY
+    PY -->|"Matrices and constraints"| SOLVER["OR-Tools Routing"]
+    SOLVER --> CLI["Routes and totals on standard output"]
+```
+
+`solve_vrp.py` uses PostGIS geodesic distances. The Google matrix workflow holds road costs in memory. The v0.2.0 delivery report uses independently supplied matrices.
+
+## Repository layout
+
+| Path | Purpose |
+| --- | --- |
+| `src/` | Solvers, Google API clients, and delivery plan reporting |
+| `sql/` | Initial schema, sample data, and migrations |
+| `tests/` | Automated tests and synthetic fixtures |
+| `data/` | QGIS and Google Maps sample artifacts |
+| `docs/` | Design, test specification, and development log |
+| `test_db.py`, `requirements.txt` | Database connection check and pinned Python dependencies |
+
+Git ignores local `.env`, `.venv/`, `sql/backup/`, and Python caches. Keep customer data and production outputs outside Git.
+
+## Live database schema
+
+The following `public` tables were inspected using read-only access. Columns are required unless marked nullable.
+
+| Table | Columns |
+| --- | --- |
+| `depots` | `depot_id` serial PK, `depot_name` varchar(100), nullable `address` varchar(255), `location` geography(Point, 4326) |
+| `customers` | `customer_id` serial PK, `customer_name` varchar(100), nullable `address` varchar(255), integer `demand` and `service_time` default 0, `location` geography(Point, 4326), integer `tw_start` default 480 and `tw_end` default 1020 |
+| `vehicles` | `vehicle_id` serial PK, `vehicle_name` varchar(100), integer `capacity`, integer foreign keys `start_depot_id` and `end_depot_id` |
+
+Primary keys use B-tree indexes and sequence-backed IDs. `idx_depots_location` and `idx_customers_location` are GiST indexes. The WGS 84 coordinates use longitude from `ST_X` and latitude from `ST_Y`. Both vehicle foreign keys reference `depots(depot_id)`. The `customers_time_window_check` constraint is `tw_start >= 0 AND tw_end <= 1440 AND tw_start <= tw_end`. Windows are measured in minutes after midnight and service times in minutes.
+
+```mermaid
+erDiagram
+    DEPOTS ||..o{ VEHICLES : "departure depot"
+    DEPOTS ||..o{ VEHICLES : "return depot"
+    DEPOTS {
+        integer depot_id PK
+        varchar depot_name
+        varchar address
+        geography location
+    }
+    CUSTOMERS {
+        integer customer_id PK
+        varchar customer_name
+        varchar address
+        integer demand
+        integer service_time
+        geography location
+        integer tw_start
+        integer tw_end
+    }
+    VEHICLES {
+        integer vehicle_id PK
+        varchar vehicle_name
+        integer capacity
+        integer start_depot_id FK
+        integer end_depot_id FK
+    }
+```
+
+The [initial schema](sql/create_tables.sql) needs the PostGIS extension and the time-window additions below to support VRPTW on a new database.
+
+## Setup
+
+Run these commands from the repository root.
+
+```bash
+sudo apt install python3-venv postgresql postgresql-16-postgis-3
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+```
+
+Use a fresh disposable database and a new role for the examples below. To inspect an existing database, configure the connection and use read-only access. Run setup and seeding only on the sandbox.
+
+```bash
+sudo systemctl start postgresql
+sudo -u postgres createuser --pwprompt scm_app
+sudo -u postgres createdb --owner=scm_app scm_sandbox
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 -d scm_sandbox -c 'CREATE EXTENSION postgis;'
+psql -X -v ON_ERROR_STOP=1 -h localhost -U scm_app -d scm_sandbox -f sql/create_tables.sql
+```
+
+Add VRPTW columns and the constraint to the new sandbox.
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -h localhost -U scm_app -d scm_sandbox <<'SQL'
+ALTER TABLE public.customers
+    ADD COLUMN tw_start integer NOT NULL DEFAULT 480,
+    ADD COLUMN tw_end integer NOT NULL DEFAULT 1020,
+    ADD CONSTRAINT customers_time_window_check
+        CHECK (tw_start >= 0 AND tw_end <= 1440 AND tw_start <= tw_end);
+SQL
+```
+
+Seed the sandbox only when demo data is needed. The script uses `TRUNCATE ... RESTART IDENTITY CASCADE`, which removes rows and can affect tables with referencing foreign keys. It adds one depot, five customers, and two vehicles. Customers receive the default windows when the columns above are present.
+
+```bash
+psql -X -v ON_ERROR_STOP=1 --single-transaction -h localhost -U scm_app -d scm_sandbox -f sql/insert_sample_data.sql
+```
+
+Set connection variables in a local `.env` at the project root. Fill in blank values locally and restrict file permissions with `chmod 600 .env`.
+
+```dotenv
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=scm_sandbox
+DB_USER=scm_app
+DB_PASSWORD=
+GOOGLE_MAPS_API_KEY=
+```
+
+## Google Routes API
+
+Set up billing, enable Routes API in Google Cloud, and use a restricted key in `GOOGLE_MAPS_API_KEY`. The road matrix uses `computeRouteMatrix` with `DRIVE` and `TRAFFIC_UNAWARE`. It fills a directed matrix by origin and destination indices, sets diagonal cells to zero, and rounds fractional seconds up.
+
+For $n$ locations including the depot, each request contains $n^2$ elements. This implementation accepts 2–25 locations and at most 625 elements. Check the element count and authorization to transmit coordinates before answering `yes`. Running or importing `src/test_google_routes.py` sends a request for one fixed pair without prompting. Use explicit test discovery. [Google Routes API documentation](https://developers.google.com/maps/documentation/routes/compute_route_matrix)
+
+## CVRP and VRPTW models
+
+Let node 0 be the depot, $i$ and $j$ be node indices, $k$ be the vehicle index, and $x_{ijk}=1$ when vehicle $k$ uses edge $i$ to $j$. Demand is $q_i$, capacity is $Q_k$, and edge cost is $c_{ij}$.
+
+$$
+\min \sum_{k,i,j} c_{ij}x_{ijk}
+$$
+
+Every customer has one outgoing edge across all vehicles. Each vehicle conserves flow at customers and starts and returns at the depot. The OR-Tools RoutingModel excludes disconnected subtours. The Capacity dimension requires the total demand assigned to each vehicle to be at most $Q_k$.
+
+- **CVRP** uses rounded geodesic distance in meters in the PostGIS variant. The comparison variant uses the same Google matrix to minimize road distance in meters and driving time in seconds in separate runs.
+- **VRPTW** uses edge driving time rounded up to minutes as the objective cost. Service at customer $i$ starts at time $T_i$ within its window $[a_i,b_i]$. For each selected edge, the next service start equals the current start plus service duration, driving time, and up to 540 minutes of waiting. Each vehicle departs and returns between 08:00 and 17:00. The Time dimension finalizer minimizes start and end times. The objective is total driving time.
+
+CVRP uses a 5-second search limit and VRPTW uses 10 seconds. Both use Guided Local Search, so optimality is unproven. The PostGIS variant uses the depot with the smallest ID. The Google matrix workflows require one depot, and the comparison and VRPTW workflows require depot ID 1 at both ends.
+
+## Running the tools
+
+Activate the virtual environment and run from the repository root.
+
+| Command | Purpose | External API |
+| --- | --- | --- |
+| `python test_db.py` | Check PostgreSQL and PostGIS connectivity | None |
+| `python src/solve_vrp.py` | Solve CVRP using PostGIS distances | None |
+| `python src/google_matrix.py` | Print the road distance and time matrices | On `yes` |
+| `python src/compare_vrp.py` | Compare minimum distance and minimum driving time | One matrix request on `yes` |
+| `python src/solve_vrptw.py` | Minimize driving time subject to capacity and windows | On `yes` |
+| `python src/test_google_routes.py` | Check connectivity for one fixed pair | Immediate request |
+
+## v0.2.0 delivery plan report
+
+Solve VRPTW with independently produced matrices that you have permission to store and display. The fixture uses synthetic data. HTML and GeoJSON generation needs no API key or database connection.
+
+```bash
+scm_report_dir=$(mktemp -d)
+python src/delivery_plan.py solve tests/fixtures/delivery_scenario.json "$scm_report_dir/plan"
+```
+
+- Open `report.html` for a stop-order diagram, per-vehicle schedule, driving/waiting/service Gantt chart, distance, time, and capacity utilization.
+- Add `stops.geojson` and `routes.geojson` as vector layers in QGIS. QGIS 3.34.4 was verified. Use **Layer → Add Layer → Add Vector Layer** and inspect vehicle IDs and stop order in the attribute tables. Geometry uses WGS 84 (EPSG:4326) and connects stops with straight segments.
+- `plan.json` uses the same structure as stored plans. Specify a new destination under an existing directory. Keep real delivery data outside Git.
+
+The JSON `nodes` array starts with depot ID 1 and has unique customer IDs. The `vehicles` entries identify departure and return depots. Supply square `distance_m` and `duration_s` matrices in node order with zero diagonals. Distances are in meters, driving times in seconds, and windows and service times in minutes. Set `input_source` to `independent` for an independently produced matrix with appropriate rights. Check the applicable terms before reusing external data. [Google Routes API policies](https://developers.google.com/maps/documentation/routes/policies)
+
+### Saving and exporting with PostgreSQL
+
+Apply the migration to a fresh test database and point `.env` at it. Obtain separate approval before applying it to an existing database. Saving requires INSERT and SELECT on `public.delivery_plans`. Exporting requires SELECT.
+
+```bash
+psql -X -v ON_ERROR_STOP=1 -h localhost -U scm_app -d scm_sandbox -f sql/migrations/002_delivery_plans.sql
+python src/delivery_plan.py solve tests/fixtures/delivery_scenario.json "$scm_report_dir/saved" --save
+```
+
+Re-export the plan by replacing `PLAN_ID` with its printed ID.
+
+```bash
+python src/delivery_plan.py export PLAN_ID "$scm_report_dir/reloaded"
+```
+
+Identical plan contents produce the same plan ID. The transactional save avoids duplicate rows for that ID.
+
+## Testing
+
+Routine checks run without a live API request.
+
+```bash
+python -m pip check
+python -m compileall -q test_db.py src
+PGOPTIONS='-c default_transaction_read_only=on' python test_db.py
+PGOPTIONS='-c default_transaction_read_only=on' python src/solve_vrp.py
+printf 'no\n' | PGOPTIONS='-c default_transaction_read_only=on' python src/solve_vrptw.py
+```
+
+The last command reads input and cancels at the billing prompt. Answering `no` also checks input loading for the comparison and matrix programs. Review outputs before sharing, since they can include database and role names or stop names. Use a synthetic matrix to test `solve_vrptw()` and mock `requests.post` to test matrix handling.
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v
+```
+
+To include the database persistence test, migrate a dedicated empty test database with `002_delivery_plans.sql` and set `SCM_TEST_DATABASE_URL` only for the test run. The persistence test inserts data.
+
+## Git and GitHub
+
+The default working branch is `main`. Published tags include `v0.1.0` and `v0.2.0`. Check `git status -sb` and `git log -5 --oneline`, then use `git fetch origin` when a remote comparison is needed. Review the diff, staged paths, and secret exclusions. After approval, stage explicit paths and review `git diff --cached` before committing. After `git push origin main`, compare `git ls-remote origin refs/heads/main` to the local commit ID. Preserve existing tags and use normal pushes. [GitHub repository](https://github.com/lanhu1971/UbuntuHome)
+
+Maintain Japanese and English documentation together. Update both versions in the same change when modifying setup, behavior, milestones, or release notes. Keep sibling language links current and publish both versions to GitHub after review and approval.
+
+## Roadmap
+
+| Step | Version | Goal |
+| --- | --- | --- |
+| 1 | v0.1.0 | Development environment and delivery optimization |
+| 2 | v0.2.0 | Delivery plan visualization |
+| 3 | v0.3.0 | Facility location optimization |
+| 4 | v0.4.0 | Advanced delivery optimization |
+| 5 | v0.5.0 | Road network optimization |
+| 6 | v1.0.0 | Integrated SCM web system |
+
+See the [roadmap](ROADMAP.en.md), [changelog](CHANGELOG.en.md), [design and test specification](docs/design.en.md), and [development log](docs/development-log.en.md). For agent workflows, see the [SCM skill](SKILL.en.md), [Codex instructions](AGENTS.en.md), and [Claude Code instructions](CLAUDE.en.md).

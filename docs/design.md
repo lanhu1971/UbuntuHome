@@ -1,5 +1,7 @@
 # 設計・数理モデル・テスト仕様
 
+日本語 · [English](design.en.md)
+
 現行 v0.1.0 の[システム構成](../README.md#システム構成)、[DB 定義と ER 図](../README.md#実dbの定義)、[CVRP・VRPTW の数理モデル](../README.md#cvrpvrptw-の数理モデル)、[実行・テスト手順](../README.md#テスト方法)は README に記載しています。以下は v0.2.0 の実装方針とテスト仕様です。
 
 ## 経路結果と可視化

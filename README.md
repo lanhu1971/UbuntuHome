@@ -1,12 +1,14 @@
 # SCM Optimization System
 
+日本語 · [English](README.en.md)
+
 配送拠点・顧客・車両のデータから、積載容量や配達時間帯を満たす配送経路を求めるプロトタイプです。道路上の距離と走行時間で選ばれる経路の違いも比較できます。
 
 ## 開発環境
 
 | 項目 | 確認値 |
 | --- | --- |
-| 最新の保存済みリリース | `v0.1.0`（v0.2.0 を開発中） |
+| 最新の保存済みリリース | `v0.2.0` |
 | OS | Ubuntu 24.04.4 LTS |
 | Python | 3.12.3 |
 | PostgreSQL サーバー | 16.15 |
@@ -44,7 +46,7 @@ scm-optimization/
 ├── docs/                     # 設計・数理モデル・テスト仕様
 ├── requirements.txt
 ├── test_db.py
-├── data/                     # ローカルに存在。追跡ファイルなし
+├── data/                     # QGIS と Google マップのサンプル
 ├── sql/
 │   ├── create_tables.sql
 │   ├── insert_sample_data.sql
@@ -250,9 +252,11 @@ DB 保存テストを含める場合は、専用の空のテスト DB に `002_d
 
 ## Git・GitHub
 
-[GitHub リポジトリ](https://github.com/lanhu1971/UbuntuHome) の既定の作業対象は `main`、既存リリースタグは `v0.1.0` です。変更前に `git status -sb` と `git log -5 --oneline` を確認し、必要に応じて `git fetch origin` でリモートとの差を確認します。コミット前には `git diff` と追加予定のファイルをレビューし、`git check-ignore .env .venv sql/backup/` と `git ls-files` で機密ファイルの除外を確認します。
+[GitHub リポジトリ](https://github.com/lanhu1971/UbuntuHome) の既定の作業対象は `main`、公開済みタグは `v0.1.0` と `v0.2.0` です。変更前に `git status -sb` と `git log -5 --oneline` を確認し、必要に応じて `git fetch origin` でリモートとの差を確認します。コミット前には `git diff` と追加予定のファイルをレビューし、`git check-ignore .env .venv sql/backup/` と `git ls-files` で機密ファイルの除外を確認します。
 
 承認後に対象ファイルを明示して `git add` し、`git diff --cached` で内容を確認して `git commit` します。`git push origin main` の後は `git ls-remote origin refs/heads/main` をローカルのコミット ID と比較します。強制 push や既存タグの移動は禁止です。
+
+GitHub の文書は日本語版と英語版を同じ変更で更新します。環境構築、実装、ロードマップ、リリース情報が変わる場合は両方に反映し、言語切替リンクを確認してから公開します。
 
 ## 開発ロードマップ
 

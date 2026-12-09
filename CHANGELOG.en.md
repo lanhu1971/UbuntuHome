@@ -1,0 +1,21 @@
+# Changelog
+
+[日本語](CHANGELOG.md) · English
+
+## v0.2.0 (2026-12-09)
+
+- Added a delivery plan report with independently supplied matrices, vehicle schedules, a Gantt chart, and a schematic route map.
+- Added a PostgreSQL migration to store and reload delivery plans, and GeoJSON export for QGIS.
+- Added a synthetic scenario and delivery plan regression tests.
+- Verified point and route rendering and project reopening in QGIS 3.34.4.
+
+## Documentation updates
+
+- Added Japanese development and operations documentation and instructions for AI agents.
+- Documented the live database schema, differences from the initial SQL, the roadmap, and the v0.2.0 acceptance criteria.
+
+## v0.1.0
+
+- Established the delivery optimization prototype with Python, PostgreSQL/PostGIS, and Google Routes API.
+- Implemented PostGIS distance CVRP, comparison of Google road distance and driving time, and VRPTW.
+- Tagged commit `25671283b94de874f3bb669711df0f075e516059`.

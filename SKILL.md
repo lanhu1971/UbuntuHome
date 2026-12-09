@@ -5,6 +5,8 @@ description: SCM 最適化リポジトリで PostgreSQL・PostGIS の定義、Go
 
 # SCM 最適化の開発手順
 
+日本語 · [English](SKILL.en.md)
+
 1. [README.md](README.md) の実行方法と DB 定義を参照し、対象の Python エントリーポイントと SQL を読む。実DBの定義が必要なら、読み取り専用接続で `information_schema.columns`、`pg_constraint`、`pg_indexes`、`geography_columns` を照会する。接続値や顧客データを出力しない。
 2. SQL と実DBの差分を確認する。VRPTW は `customers.tw_start` と `tw_end` が必要。これらと CHECK 制約は既存の初期化 SQL には含まれていない。初期化・サンプル投入は必要な場合に新規の使い捨て DB で行う。`insert_sample_data.sql` は `TRUNCATE ... CASCADE` を実行する。
 3. 拠点をノード0、顧客を ID 順で扱う行列とソルバーの前提を照合する。Google 行列は道路距離 m と走行時間 秒。VRPTW は各辺の時間を分に切り上げ、当日午前0時からの分で時間窓を適用する。距離、走行時間、作業時間、待ち時間の違いを出力と文書で明確にする。
@@ -16,3 +18,5 @@ description: SCM 最適化リポジトリで PostgreSQL・PostGIS の定義、Go
 [ROADMAP.md](ROADMAP.md) と [設計・テスト仕様](docs/design.md) を参照する。各 STEP の開始前に既存コードと実DBの定義を確認し、要件定義、設計、実装、テスト、評価、ドキュメント更新の順に進める。数理モデルの決定変数・目的関数・制約を文書化し、実行可能解と最適性が証明された解を区別する。
 
 テストデータは実業務データと分離し、DB 定義の変更を SQL マイグレーションで管理する。外部地図データを利用・保存する前に適用条件を確認する。完了条件とテスト結果を確認し、承認済みのリリース対象に新しいバージョンタグを作成する。破壊的変更、コミット、push、次の STEP への移行は事前承認を得る。
+
+GitHub の文書は日本語版と英語版を同じ変更で更新する。セットアップ、動作、ロードマップ、リリース情報の変更は両言語に反映し、言語切替リンクを確認してから承認済みの変更として公開する。

@@ -251,6 +251,41 @@ python src/scm_solver_examples.py network tests/fixtures/two_echelon_scenario.js
 
 合成シナリオの最適費用は 51 です。内訳は工場固定費 22、DC 固定費 7、入荷輸送費 10、出荷輸送費 12 です。Excel 資料の 6 工場・3 DC・3 顧客の最適値は、元の費用・容量表が未提供のため未検証です。[二段階拠点配置モデル](docs/design.md#二段階拠点配置モデル)
 
+### Facility Location Problem の数理モデル
+
+**単段階（候補拠点 → 顧客）**<br>
+顧客 $i$ の需要を $q_i$、拠点 $j$ から顧客 $i$ への単位輸送費を $c_{ij}$、拠点固定費を $f_j$、容量を $Q_j$ とします。二値変数 $y_j$ は拠点の開設、$x_{ij}$ は顧客の割り当てです。共通制約 $\sum_j x_{ij}=1$ と $x_{ij}\le y_j$ により、各顧客の全需要を一つの開設拠点に割り当てます。
+
+$$
+\begin{aligned}
+\text{P-median:}\quad &\min \sum_{i,j} q_i c_{ij}x_{ij},&
+\sum_j y_j &= p,\\
+\text{Capacitated:}\quad &\min \left(\sum_{i,j} q_i c_{ij}x_{ij}+\sum_j f_j y_j\right),&
+\sum_i q_i x_{ij} &\le Q_j y_j \quad \forall j.
+\end{aligned}
+$$
+
+P-Median は開設数 $p$ を固定します。容量制約付きモデルは、拠点容量の範囲で開設と割り当てを同時に決めます。どちらも OR-Tools CP-SAT で解きます。[単段階モデルの詳細](docs/design.md#拠点配置モデルv030)
+
+**二段階（工場 → DC → 顧客）**<br>
+$u_i,v_j$ は工場 $i$ と DC $j$ の開設を表す二値変数です。$x_{ij}$ は工場から DC への出荷量、$z_{jk}$ は DC から顧客 $k$ への出荷量で、どちらも非負の連続変数です。$F_i,G_j$ は開設固定費、$a_{ij},b_{jk}$ は区間ごとの単位輸送費です。
+
+$$
+\min\left(\sum_i F_i u_i+\sum_j G_j v_j
++\sum_{i,j}a_{ij}x_{ij}+\sum_{j,k}b_{jk}z_{jk}\right)
+$$
+
+$$
+\begin{aligned}
+\sum_j x_{ij} &\le A_i u_i && \forall i,\\
+\sum_j z_{jk} &= d_k && \forall k,\\
+\sum_i x_{ij} &= \sum_k z_{jk} && \forall j,\\
+\sum_k z_{jk} &\le B_j v_j && \forall j.
+\end{aligned}
+$$
+
+制約は順に工場容量 $A_i$、顧客需要 $d_k$ の充足、DC の入出荷一致、DC の有効容量 $B_j$ を表します。DC の容量を省略した場合、$B_j$ には総需要を使います。顧客の需要は複数の DC から満たせます。この混合整数線形計画は OR-Tools SCIP で解きます。[二段階モデルの詳細](docs/design.md#二段階拠点配置モデル)
+
 ## テスト方法
 
 通常の確認は API 呼び出しなしで行えます。

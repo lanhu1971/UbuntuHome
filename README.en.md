@@ -228,6 +228,41 @@ python src/scm_solver_examples.py network tests/fixtures/two_echelon_scenario.js
 
 The synthetic optimum is 51, consisting of 22 in factory fixed costs, 7 in DC fixed costs, 10 in inbound transport, and 12 in outbound transport. The reported optimum for the Excel reference with six factories, three DCs, and three customers remains unverified because its cost and capacity tables were unavailable. [Two-echelon facility location model](docs/design.en.md#two-echelon-facility-location-model)
 
+### Facility Location Problem formulations
+
+**Single echelon (candidate sites → customers)**<br>
+Let $q_i$ be customer $i$'s demand, $c_{ij}$ the unit transport cost from site $j$ to customer $i$, $f_j$ the opening cost, and $Q_j$ the site capacity. Binary variables $y_j$ and $x_{ij}$ represent opening a site and assigning a customer. The common constraints $\sum_j x_{ij}=1$ and $x_{ij}\le y_j$ assign each customer's entire demand to one open facility.
+
+$$
+\begin{aligned}
+\text{P-median:}\quad &\min \sum_{i,j} q_i c_{ij}x_{ij},&
+\sum_j y_j &= p,\\
+\text{Capacitated:}\quad &\min \left(\sum_{i,j} q_i c_{ij}x_{ij}+\sum_j f_j y_j\right),&
+\sum_i q_i x_{ij} &\le Q_j y_j \quad \forall j.
+\end{aligned}
+$$
+
+P-median fixes the number of open sites at $p$. The capacitated model jointly chooses the sites and assignments within capacity. Both use OR-Tools CP-SAT. [Single-echelon model details](docs/design.en.md#facility-location-model-v030)
+
+**Two echelons (factories → DCs → customers)**<br>
+Binary variables $u_i,v_j$ indicate whether factory $i$ and DC $j$ open. Nonnegative continuous variables $x_{ij},z_{jk}$ represent shipments from factory to DC and from DC to customer $k$. $F_i,G_j$ are fixed opening costs and $a_{ij},b_{jk}$ are unit transport costs on each leg.
+
+$$
+\min\left(\sum_i F_i u_i+\sum_j G_j v_j
++\sum_{i,j}a_{ij}x_{ij}+\sum_{j,k}b_{jk}z_{jk}\right)
+$$
+
+$$
+\begin{aligned}
+\sum_j x_{ij} &\le A_i u_i && \forall i,\\
+\sum_j z_{jk} &= d_k && \forall k,\\
+\sum_i x_{ij} &= \sum_k z_{jk} && \forall j,\\
+\sum_k z_{jk} &\le B_j v_j && \forall j.
+\end{aligned}
+$$
+
+The constraints enforce factory capacity $A_i$, exact customer demand $d_k$, DC flow balance, and effective DC capacity $B_j$, respectively. When DC capacity is unspecified, $B_j$ is total demand. Multiple DCs can serve the same customer. This mixed-integer linear program uses OR-Tools SCIP. [Two-echelon model details](docs/design.en.md#two-echelon-facility-location-model)
+
 ## Testing
 
 Routine checks run without a live API request.

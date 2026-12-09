@@ -1,0 +1,26 @@
+{
+  "factories": [
+    {"id": "f1", "capacity": 6, "fixed_cost": 10},
+    {"id": "f2", "capacity": 5, "fixed_cost": 12},
+    {"id": "f3", "capacity": 100, "fixed_cost": 100}
+  ],
+  "distribution_centers": [
+    {"id": "dc1", "capacity": 6, "fixed_cost": 3},
+    {"id": "dc2", "fixed_cost": 4},
+    {"id": "dc3", "fixed_cost": 100}
+  ],
+  "customers": [
+    {"id": "a", "demand": 7},
+    {"id": "b", "demand": 3}
+  ],
+  "inbound_unit_cost": {
+    "f1": {"dc1": 1, "dc2": 9, "dc3": 9},
+    "f2": {"dc1": 9, "dc2": 1, "dc3": 9},
+    "f3": {"dc1": 9, "dc2": 9, "dc3": 9}
+  },
+  "outbound_unit_cost": {
+    "dc1": {"a": 1, "b": 9},
+    "dc2": {"a": 3, "b": 1},
+    "dc3": {"a": 9, "b": 9}
+  }
+}

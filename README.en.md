@@ -205,6 +205,27 @@ python src/delivery_plan.py export PLAN_ID "$scm_report_dir/reloaded"
 
 Identical plan contents produce the same plan ID. The transactional save avoids duplicate rows for that ID.
 
+## v0.3.0 facility location optimization (in development)
+
+Select facilities and allocate customers from a synthetic scenario. The CLI writes JSON to standard output and needs no database or external API.
+
+```bash
+python src/facility_location.py tests/fixtures/facility_scenario.json --mode p-median
+python src/facility_location.py tests/fixtures/facility_scenario.json --mode capacitated
+```
+
+`p-median` opens exactly `p` facilities and minimizes demand-weighted transport costs. `capacitated` minimizes transport and fixed opening costs subject to site capacities. See the [facility location model](docs/design.en.md#facility-location-model-v030) for details.
+
+### Two-echelon facility location
+
+The OR-Tools SCIP backend jointly selects which factories and DCs open and how much to ship on each leg. Opening decisions are binary, flows are continuous, and customers can receive shipments from multiple DCs.
+
+```bash
+python src/scm_solver_examples.py network tests/fixtures/two_echelon_scenario.json
+```
+
+The synthetic optimum is 51, consisting of 22 in factory fixed costs, 7 in DC fixed costs, 10 in inbound transport, and 12 in outbound transport. The reported optimum for the Excel reference with six factories, three DCs, and three customers remains unverified because its cost and capacity tables were unavailable. [Two-echelon facility location model](docs/design.en.md#two-echelon-facility-location-model)
+
 ## Testing
 
 Routine checks run without a live API request.

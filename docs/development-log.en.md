@@ -38,3 +38,10 @@
 
 - With user approval, published annotated tag `v0.2.0` on verified commit `b32b0bc15aaaaa0797d15aa591a1832f3f80214c` and confirmed the existing `v0.1.0` tag.
 - The release includes straight-line route display in QGIS. The Google basemap and live road route display remain unverified.
+
+### Start of v0.3.0 facility location optimization
+
+- Implemented P-median and capacitated facility location on synthetic inputs using OR-Tools CP-SAT. No live database or external API access was used.
+- P-median selected only the east facility with a transport cost of 26. The capacitated model opened both facilities with a transport cost of 10 and fixed costs of 10. Both objectives were proven optimal under their respective models, which use different opening rules and cost terms.
+- Added the Excel reference's two-echelon factory-to-DC-to-customer model with OR-Tools SCIP. The synthetic optimum was 51. Tests verified zero flow through closed sites, split demand across DCs, and infeasibility with insufficient capacity.
+- Reproduced the reference shipment LP with OR-Tools GLOP: 30 units for Store A, 20 for Store B, and profit of 7,200. The reported Excel network cost of 2,193,900 remains unverified without the original tables.

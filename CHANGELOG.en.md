@@ -2,6 +2,13 @@
 
 [日本語](CHANGELOG.md) · English
 
+## v0.3.0 (in development)
+
+- Added P-median and capacitated facility location solvers with site selection, single-source demand allocation, and a JSON breakdown of transport and fixed costs.
+- Added synthetic tests for proven objective values, fixed-cost sensitivity, infeasible demand, and malformed inputs.
+
+- Added an OR-Tools SCIP model for jointly opening factories and distribution centers and optimizing continuous two-echelon flows.
+
 ## v0.2.0 (2026-12-09)
 
 - Added a delivery plan report with independently supplied matrices, vehicle schedules, a Gantt chart, and a schematic route map.

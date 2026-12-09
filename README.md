@@ -228,6 +228,27 @@ python src/delivery_plan.py export PLAN_ID "$scm_report_dir/reloaded"
 
 同じ内容の計画を保存すると同じ計画 ID になります。保存はトランザクション内で実行し、同じ ID の保存で行は重複しません。
 
+## v0.3.0 拠点配置最適化（開発中）
+
+合成シナリオから開設拠点と顧客の割り当てを求め、JSON を標準出力に出します。DB 接続や外部 API は不要です。
+
+```bash
+python src/facility_location.py tests/fixtures/facility_scenario.json --mode p-median
+python src/facility_location.py tests/fixtures/facility_scenario.json --mode capacitated
+```
+
+`p-median` は開設数 `p` を固定し、需要で重み付けした輸送費を最小化します。`capacitated` は拠点容量を守り、輸送費と拠点固定費の合計を最小化します。詳細は[拠点配置モデル](docs/design.md#拠点配置モデルv030)を参照してください。
+
+### 工場 → DC → 顧客の二段階拠点配置
+
+工場と DC の開閉を二値変数、区間出荷量を連続変数として、OR-Tools の SCIP で固定費と輸送費を最小化します。顧客需要は複数 DC から満たせます。
+
+```bash
+python src/scm_solver_examples.py network tests/fixtures/two_echelon_scenario.json
+```
+
+合成シナリオの最適費用は 51 です。内訳は工場固定費 22、DC 固定費 7、入荷輸送費 10、出荷輸送費 12 です。Excel 資料の 6 工場・3 DC・3 顧客の最適値は、元の費用・容量表が未提供のため未検証です。[二段階拠点配置モデル](docs/design.md#二段階拠点配置モデル)
+
 ## テスト方法
 
 通常の確認は API 呼び出しなしで行えます。

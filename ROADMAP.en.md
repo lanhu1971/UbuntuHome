@@ -13,6 +13,13 @@ The steps are in implementation order. Facility location optimization (v0.3.0) f
 | 5 · v0.5.0 | Road network optimization | Left-side parking or servicing, U-turn restrictions, one-way streets, turn constraints, directed networks, network integration with VRP, and evaluation of Google Routes API, OSM, OSRM, and pgRouting |
 | 6 · v1.0.0 | Integrated SCM web system | Web UI, GIS, database administration, optimization, scenario management, KPI dashboard, AI agent integration, and decision support |
 
+## v0.3.0 development plan
+
+1. Implement and verify site selection and demand allocation with P-median and capacitated facility location on synthetic data.
+   Also verify binary opening decisions, continuous shipments, and DC flow balance in a synthetic two-echelon model.
+2. Compare consolidation scenarios with different site costs, capacities, and transport costs.
+3. Make allocations visible in QGIS and verify their handoff to delivery planning and the reproduction steps.
+
 ## v0.2.0 development plan
 
 1. Verify existing features with read-only database access, PostGIS CVRP, synthetic VRPTW, and mocked Google matrices. Obtain approval for any necessary live API checks.

@@ -27,3 +27,23 @@ See the [architecture](../README.en.md#system-architecture), [database schema an
 | Persistence | A disposable migrated database preserves counts, order, and totals after save and reload. Verify failures and retries. |
 | QGIS | Coordinate system, feature counts, attributes, and overlaid point and route layers |
 | External API | Use synthetic data and mocks in ordinary tests. Check request size before approved live calls. |
+
+## Facility location model (v0.3.0)
+
+Let $j$ index candidate facilities and $i$ index customers. The binary variables $y_j$ and $x_{ij}$ represent opening a site and assigning a customer. Demand is $q_i$, transport cost per unit of demand is $c_{ij}$, fixed opening cost is $f_j$, and site capacity is $Q_j$.
+
+- Both models require $\sum_j x_{ij}=1$ and $x_{ij}\le y_j$. Each customer's demand goes to one open facility.
+- P-median requires $\sum_j y_j=p$ and minimizes $\sum_{i,j}q_i c_{ij}x_{ij}$.
+- The capacitated model requires $\sum_i q_i x_{ij}\le Q_jy_j$ at each site and minimizes $\sum_{i,j}q_i c_{ij}x_{ij}+\sum_j f_jy_j$.
+
+Use unique string IDs, positive integer demand, and nonnegative integer transport costs for every customer–facility pair. Use the same currency unit for fixed costs and demand-weighted transport costs. The default search limit is 10 seconds. JSON status `OPTIMAL` denotes proven optimality and `FEASIBLE` denotes a solution with unproven optimality. `INFEASIBLE` and `UNKNOWN` contain no assignments.
+
+## Two-echelon facility location model
+
+Binary variables $u_i,v_j$ open factory $i$ and DC $j$. Nonnegative continuous variables $x_{ij}$ ship from factory to DC, and $z_{jk}$ ship from DC to customer $k$. The objective minimizes factory and DC fixed costs plus inbound and outbound transportation costs.
+
+- Total factory shipments are bounded by capacity times the opening flag.
+- Shipments to each customer equal its demand.
+- Each DC balances inbound and outbound flows, and its outbound flow is bounded by capacity times its opening flag. If no capacity is provided, total demand is a valid upper bound under exact demand satisfaction and zero DC inventory. This replaces the fixed Big-M from the Excel example.
+
+Input JSON includes `factories` (`id`, `capacity`, `fixed_cost`), `distribution_centers` (`id`, optional `capacity`, `fixed_cost`), `customers` (`id`, `demand`), and complete `inbound_unit_cost` and `outbound_unit_cost` matrices. The solver reports open and closed factories and DCs, leg quantities, and cost breakdown. In the Excel reference, C34 is total cost, C35–C38 are the four cost components, D19:D24 and D28:D30 are opening flags, and J19:L24 and J28:L30 are flow variables.

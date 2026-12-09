@@ -26,3 +26,8 @@
 - QGIS 3.34.4（Prizren）を一時ディレクトリに展開した。QGIS の OGR プロバイダーで合成シナリオの地点 6 件と経路区間 3 件を読み込み、EPSG:4326、ジオメトリ型、車両 ID、訪問順と区間順を照合した。
 - 両レイヤーを重ねて PNG に描画し、QGIS プロジェクトを保存・再読込した。GeoJSON の参照が相対パスであることを確認した。確認用のプロジェクトと GeoJSON・PNG はローカルの `data/qgis-sample/` に保存した。
 - Google マップの画面と再表示リンクは別途 `data/google-maps-sample/` にローカル保存した。QGIS 検証には開発用の合成データを使用した。
+
+### Google 道路経路の準備
+
+- 配送計画 JSON の車両別訪問順を保ったまま、Google Routes API の `computeRoutes` に GeoJSON LineString を要求する処理を追加。通常実行は送信前の入力確認で終了し、`--request` を指定した場合のみ1件を送信する。
+- 応答の形状はメモリー上で検証する。QGIS での道路線の表示には Google 背景地図と帰属表示の接続が必要で、実 API の呼び出しと道路線の表示は未確認。

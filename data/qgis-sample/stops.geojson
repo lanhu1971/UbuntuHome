@@ -1,0 +1,137 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          135.5,
+          34.7
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "arrival_min": 480,
+        "demand": 0,
+        "end_min": 480,
+        "name": "デモ拠点",
+        "node_id": 1,
+        "sequence": 0,
+        "start_min": 480,
+        "vehicle": "デモ車両",
+        "vehicle_id": 1,
+        "wait_min": 0
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          135.52,
+          34.71
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "arrival_min": 485,
+        "demand": 2,
+        "end_min": 520,
+        "name": "顧客 A",
+        "node_id": 2,
+        "sequence": 1,
+        "start_min": 510,
+        "vehicle": "デモ車両",
+        "vehicle_id": 1,
+        "wait_min": 25
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          135.48,
+          34.72
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "arrival_min": 527,
+        "demand": 2,
+        "end_min": 585,
+        "name": "顧客 B",
+        "node_id": 3,
+        "sequence": 2,
+        "start_min": 570,
+        "vehicle": "デモ車両",
+        "vehicle_id": 1,
+        "wait_min": 43
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          135.5,
+          34.7
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "arrival_min": 593,
+        "demand": 0,
+        "end_min": 593,
+        "name": "デモ拠点",
+        "node_id": 1,
+        "sequence": 3,
+        "start_min": 593,
+        "vehicle": "デモ車両",
+        "vehicle_id": 1,
+        "wait_min": 0
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          135.5,
+          34.7
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "arrival_min": 480,
+        "demand": 0,
+        "end_min": 480,
+        "name": "デモ拠点",
+        "node_id": 1,
+        "sequence": 0,
+        "start_min": 480,
+        "vehicle": "予備車両",
+        "vehicle_id": 2,
+        "wait_min": 0
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          135.5,
+          34.7
+        ],
+        "type": "Point"
+      },
+      "properties": {
+        "arrival_min": 480,
+        "demand": 0,
+        "end_min": 480,
+        "name": "デモ拠点",
+        "node_id": 1,
+        "sequence": 1,
+        "start_min": 480,
+        "vehicle": "予備車両",
+        "vehicle_id": 2,
+        "wait_min": 0
+      },
+      "type": "Feature"
+    }
+  ],
+  "type": "FeatureCollection"
+}

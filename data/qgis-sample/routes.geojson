@@ -1,0 +1,74 @@
+{
+  "features": [
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            135.5,
+            34.7
+          ],
+          [
+            135.52,
+            34.71
+          ]
+        ],
+        "type": "LineString"
+      },
+      "properties": {
+        "from_sequence": 0,
+        "geometry_source": "straight_segment",
+        "to_sequence": 1,
+        "vehicle": "デモ車両",
+        "vehicle_id": 1
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            135.52,
+            34.71
+          ],
+          [
+            135.48,
+            34.72
+          ]
+        ],
+        "type": "LineString"
+      },
+      "properties": {
+        "from_sequence": 1,
+        "geometry_source": "straight_segment",
+        "to_sequence": 2,
+        "vehicle": "デモ車両",
+        "vehicle_id": 1
+      },
+      "type": "Feature"
+    },
+    {
+      "geometry": {
+        "coordinates": [
+          [
+            135.48,
+            34.72
+          ],
+          [
+            135.5,
+            34.7
+          ]
+        ],
+        "type": "LineString"
+      },
+      "properties": {
+        "from_sequence": 2,
+        "geometry_source": "straight_segment",
+        "to_sequence": 3,
+        "vehicle": "デモ車両",
+        "vehicle_id": 1
+      },
+      "type": "Feature"
+    }
+  ],
+  "type": "FeatureCollection"
+}

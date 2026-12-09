@@ -1,6 +1,6 @@
 # SCM Optimization System
 
-日本語 · [English](README.en.md)
+日本語 · [English_README](README.en.md)
 
 配送拠点・顧客・車両のデータから、積載容量や配達時間帯を満たす配送経路を求めるプロトタイプです。道路上の距離と走行時間で選ばれる経路の違いも比較できます。
 

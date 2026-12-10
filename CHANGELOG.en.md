@@ -8,6 +8,8 @@
 
 - Added optional vehicle shifts and customer-specific vehicle eligibility.
 
+- Added an objective for minimizing vehicle fixed and per-minute driving costs, with a cost breakdown in the plan.
+
 ## v0.3.0 (in development)
 
 - Added P-median and capacitated facility location solvers with site selection, single-source demand allocation, and a JSON breakdown of transport and fixed costs.

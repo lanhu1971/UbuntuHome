@@ -57,6 +57,9 @@ def render_report(plan):
     script_data = json.dumps(geometry, allow_nan=False).replace("<", r"\u003c")
     distance = sum(route["distance_m"] for route in routes) / 1000
     driving = sum(route["driving_min"] for route in routes)
+    cost_summary = (
+        f" · 車両費用合計 {plan['total_vehicle_cost']:,}" if "total_vehicle_cost" in plan else ""
+    )
     return f"""<!doctype html>
 <html lang="ja">
 <meta charset="utf-8">
@@ -82,7 +85,7 @@ small {{color:#526677}}
 </style>
 <main>
 <h1>配送計画</h1>
-<p>実行可能解 · 走行距離 {distance:.2f} km · 走行時間 {driving} 分</p>
+<p>実行可能解 · 走行距離 {distance:.2f} km · 走行時間 {driving} 分{cost_summary}</p>
 <section>
 <h2>訪問順マップ</h2>
 <p>WGS 84 の地点を訪問順に直線で結んだ略図です。地点の数字は訪問順です。</p>

@@ -87,7 +87,8 @@ def prepare_nodes():
     return nodes
 
 
-def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, depot_ids=None):
+def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, depot_ids=None,
+                 minimize_vehicle_cost=False):
     n = len(nodes)
     v = len(vehicles)
 
@@ -137,7 +138,16 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, de
         return travel[i][j]
 
     travel_id = routing.RegisterTransitCallback(travel_callback)
-    routing.SetArcCostEvaluatorOfAllVehicles(travel_id)
+    if minimize_vehicle_cost:
+        for vehicle_id, vehicle in enumerate(vehicles):
+            rate = vehicle["cost_per_driving_minute"]
+            cost_id = routing.RegisterTransitCallback(
+                lambda origin, destination, rate=rate: rate * travel_callback(origin, destination)
+            )
+            routing.SetArcCostEvaluatorOfVehicle(cost_id, vehicle_id)
+            routing.SetFixedCostOfVehicle(vehicle["fixed_cost"], vehicle_id)
+    else:
+        routing.SetArcCostEvaluatorOfAllVehicles(travel_id)
     for vehicle_id, (start, end) in enumerate(zip(starts, ends, strict=True)):
         if start != end:
             routing.SetVehicleUsedWhenEmpty(True, vehicle_id)

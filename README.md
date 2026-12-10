@@ -241,6 +241,8 @@ scm_multi_dir=$(mktemp -d)
 python -m src.delivery.delivery_plan solve tests/fixtures/multi_depot_scenario.json "$scm_multi_dir/plan"
 ```
 
+総車両費用を最小化するには、入力の `objective` を `vehicle_cost` にし、全車両に共通の最小通貨単位で `fixed_cost` と `cost_per_driving_minute` を設定します。費用内訳は計画 JSON、総費用は HTML レポートで確認できます。
+
 ## v0.3.0 拠点配置最適化（開発中）
 
 [VS Code での拠点配置最適化の利用手順](docs/facility-location-guide.md)

@@ -70,3 +70,5 @@
 - Added explicit multi-depot inputs. Verified two depots, different vehicle capacities and depot windows, different start/end depots, and repositioning a vehicle without customer assignments on synthetic data.
 
 - Added vehicle shifts intersected with depot windows and customer-specific vehicle eligibility. Verified rejection of unknown vehicle IDs and shifts that do not overlap the depot window.
+
+- Added the optional vehicle cost objective. On the synthetic case, the lower-cost east vehicle was selected, the unused vehicle incurred no cost, and total cost was 139.

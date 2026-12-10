@@ -48,3 +48,21 @@ class MultiDepotTests(unittest.TestCase):
         self.scenario["vehicles"][0]["shift"] = [610, 650]
         with self.assertRaisesRegex(ValueError, "does not overlap"):
             build_plan(self.scenario)
+
+
+    def test_vehicle_cost_prefers_cheaper_eligible_vehicle(self):
+        self.scenario["objective"] = "vehicle_cost"
+        for vehicle in self.scenario["vehicles"]:
+            vehicle.update(fixed_cost=50, cost_per_driving_minute=10)
+        self.scenario["vehicles"].append({
+            **self.scenario["vehicles"][1], "id": 3, "name": "Low-cost east vehicle",
+            "fixed_cost": 5, "cost_per_driving_minute": 2,
+        })
+        with contextlib.redirect_stdout(io.StringIO()):
+            plan = build_plan(self.scenario)
+        west, east, cheap_east = plan["routes"]
+        self.assertEqual(west["load"], 2)
+        self.assertEqual(east["cost"], {"fixed": 0, "driving": 0, "total": 0})
+        self.assertEqual(cheap_east["load"], 4)
+        self.assertEqual(cheap_east["cost"], {"fixed": 5, "driving": 14, "total": 19})
+        self.assertEqual(plan["total_vehicle_cost"], 139)

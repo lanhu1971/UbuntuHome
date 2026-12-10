@@ -223,6 +223,8 @@ scm_multi_dir=$(mktemp -d)
 python -m src.delivery.delivery_plan solve tests/fixtures/multi_depot_scenario.json "$scm_multi_dir/plan"
 ```
 
+Set `objective` to `vehicle_cost` and supply `fixed_cost` and `cost_per_driving_minute` for every vehicle in the same minor currency unit. The plan JSON includes cost breakdowns and the HTML report shows the total.
+
 ## v0.3.0 facility location optimization (in development)
 
 [Step-by-step facility location guide for VS Code](docs/facility-location-guide.en.md)

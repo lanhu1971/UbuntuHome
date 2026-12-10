@@ -95,9 +95,15 @@ def validate_input(data):
         ids = {integer(value, "allowed_vehicle_ids", minimum=1) for value in allowed}
         if len(ids) != len(allowed) or not ids.issubset(vehicle_ids):
             raise ValueError("allowed_vehicle_ids must be distinct IDs from vehicles")
+    objective = data.get("objective", "driving_time")
+    if objective not in ("driving_time", "vehicle_cost"):
+        raise ValueError("objective must be driving_time or vehicle_cost")
     endpoints = set()
     for vehicle in vehicles:
         integer(vehicle["capacity"], "capacity")
+        if objective == "vehicle_cost":
+            integer(vehicle["fixed_cost"], "fixed_cost")
+            integer(vehicle["cost_per_driving_minute"], "cost_per_driving_minute")
         if "shift" in vehicle:
             shift = vehicle["shift"]
             if not isinstance(shift, list) or len(shift) != 2:
@@ -109,14 +115,26 @@ def validate_input(data):
         endpoints.add(integer(vehicle["end_depot_id"], "end_depot_id", minimum=1))
     if endpoints != depots:
         raise ValueError("Vehicle endpoints must reference the declared depots and use each depot")
-    return nodes, vehicles, matrix(data, "distance_m", len(nodes)), matrix(data, "duration_s", len(nodes))
+    distances = matrix(data, "distance_m", len(nodes))
+    durations = matrix(data, "duration_s", len(nodes))
+    if objective == "vehicle_cost":
+        minute_bound = max(1440, (max(map(max, durations)) + 59) // 60)
+        cost_bound = sum(
+            vehicle["fixed_cost"] + minute_bound * vehicle["cost_per_driving_minute"]
+            for vehicle in vehicles
+        )
+        if cost_bound >= 2**63 - 1:
+            raise ValueError("Vehicle costs exceed the integer objective range")
+    return nodes, vehicles, distances, durations
 
 
 def build_plan(data):
     nodes, vehicles, distances, durations = validate_input(data)
     solver_vehicles = [vehicle | {"vehicle_name": vehicle["name"]} for vehicle in vehicles]
+    minimize_cost = data.get("objective") == "vehicle_cost"
     schedules = solve_vrptw(
         nodes, solver_vehicles, durations, capture_schedule=True, depot_ids=data.get("depot_ids"),
+        minimize_vehicle_cost=minimize_cost,
     )
     if schedules is None:
         raise ValueError("No feasible VRPTW solution found")
@@ -147,10 +165,17 @@ def build_plan(data):
             "load": sum(stop["demand"] for stop in stops), "distance_m": distance_m,
             "driving_min": driving_min, "stops": stops,
         })
+        if minimize_cost:
+            fixed = vehicle["fixed_cost"] if len(schedule) > 2 else 0
+            variable = driving_min * vehicle["cost_per_driving_minute"]
+            routes[-1]["cost"] = {"fixed": fixed, "driving": variable, "total": fixed + variable}
     plan = {
         "schema_version": 1, "input_source": data["input_source"],
         "solution_status": "feasible", "routes": routes,
     }
+    if minimize_cost:
+        plan["objective"] = "vehicle_cost"
+        plan["total_vehicle_cost"] = sum(route["cost"]["total"] for route in routes)
     content = json.dumps(plan, sort_keys=True, ensure_ascii=False)
     plan["plan_id"] = str(uuid5(PLAN_NAMESPACE, content))
     return plan

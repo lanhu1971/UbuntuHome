@@ -270,10 +270,9 @@ P-Median は開設数 $p$ を固定します。容量制約付きモデルは、
 **二段階（工場 → DC → 顧客）**<br>
 $u_i,v_j$ は工場 $i$ と DC $j$ の開設を表す二値変数です。$x_{ij}$ は工場から DC への出荷量、$z_{jk}$ は DC から顧客 $k$ への出荷量で、どちらも非負の連続変数です。$F_i,G_j$ は開設固定費、$a_{ij},b_{jk}$ は区間ごとの単位輸送費です。
 
-$$
-\min\left(\sum_i F_i u_i+\sum_j G_j v_j
-+\sum_{i,j}a_{ij}x_{ij}+\sum_{j,k}b_{jk}z_{jk}\right)
-$$
+```math
+\min \left( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j + \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \right)
+```
 
 $$
 \begin{aligned}

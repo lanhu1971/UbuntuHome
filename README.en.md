@@ -247,10 +247,9 @@ P-median fixes the number of open sites at $p$. The capacitated model jointly ch
 **Two echelons (factories → DCs → customers)**<br>
 Binary variables $u_i,v_j$ indicate whether factory $i$ and DC $j$ open. Nonnegative continuous variables $x_{ij},z_{jk}$ represent shipments from factory to DC and from DC to customer $k$. $F_i,G_j$ are fixed opening costs and $a_{ij},b_{jk}$ are unit transport costs on each leg.
 
-$$
-\min\left(\sum_i F_i u_i+\sum_j G_j v_j
-+\sum_{i,j}a_{ij}x_{ij}+\sum_{j,k}b_{jk}z_{jk}\right)
-$$
+```math
+\min \left( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j + \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \right)
+```
 
 $$
 \begin{aligned}

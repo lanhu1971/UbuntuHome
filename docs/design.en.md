@@ -80,14 +80,9 @@ Let $I$ be the factories, $J$ the DCs, and $K$ the customers.
 
 ### Objective function
 
-$$
-\min \left(
-\sum_{i\in I} F_i u_i
-+ \sum_{j\in J} G_j v_j
-+ \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij}
-+ \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk}
-\right).
-$$
+```math
+\min \left( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j + \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \right)
+```
 
 ### Constraints
 

@@ -98,6 +98,16 @@ code --reuse-window "$scm_output/my-facilities-result.json" "$scm_output/my-netw
 
 `OPTIMAL` means optimality was proven. `FEASIBLE` means a feasible solution was found with unproven optimality. For `INFEASIBLE`, check whether capacities can cover demand, including the one-facility-per-customer rule in the single-echelon model. The default search limit is 10 seconds. Override it with an option such as `--time-limit 60`.
 
+### Compare a baseline and a consolidation scenario
+
+Compare the synthetic baseline with an alternative that removes the west site and consolidates demand at the east site. Keep customer IDs and demand identical and use consistent cost units.
+
+```bash
+python -m src.FacLoca.compare_scenarios tests/fixtures/facility_scenario.json tests/fixtures/facility_consolidation.json
+```
+
+`cost_change` is **alternative minus baseline**. Total cost rises from 20 to 32, a change of **+12** (+16 transport and −4 fixed). Customer A’s four demand units move from west to east. `both_optimal: true` indicates that both solutions are proven optimal. If either scenario has no available solution, `comparison` is `null`.
+
 ## 5. Run the tests
 
 ```bash

@@ -98,6 +98,16 @@ code --reuse-window "$scm_output/my-facilities-result.json" "$scm_output/my-netw
 
 `OPTIMAL` は最適性が証明された解、`FEASIBLE` は実行可能で最適性が未証明の解です。`INFEASIBLE` の場合は、需要を供給容量内で満たせるか確認してください。単段階モデルでは一つの顧客需要を複数拠点に分割できません。探索上限は既定で10秒で、必要に応じて `--time-limit 60` のように指定できます。
 
+### 基準案と統廃合案を比較する
+
+合成データの基準案と、西拠点を候補から外した東拠点への集約案を比較します。各案の顧客 ID と需要は一致させ、費用を同じ単位にそろえます。
+
+```bash
+python -m src.FacLoca.compare_scenarios tests/fixtures/facility_scenario.json tests/fixtures/facility_consolidation.json
+```
+
+`cost_change` は **代替案 − 基準案** です。基準案は総費用20、集約案は32で、差は **+12**（輸送費 +16、固定費 −4）です。顧客 A の需要4が西から東に移ります。両案の最適性を確認した場合は `both_optimal: true`、どちらかに解が得られなかった場合は `comparison: null` になります。
+
 ## 5. テストを実行する
 
 ```bash

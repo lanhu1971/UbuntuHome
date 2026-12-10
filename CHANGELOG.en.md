@@ -9,6 +9,8 @@
 
 - Added an OR-Tools SCIP model for jointly opening factories and distribution centers and optimizing continuous two-echelon flows.
 
+- Added a single-echelon comparison CLI for cost changes, site openings and closures, and customer reassignment.
+
 ## v0.2.0 (2026-12-09)
 
 - Added a delivery plan report with independently supplied matrices, vehicle schedules, a Gantt chart, and a schematic route map.

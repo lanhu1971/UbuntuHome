@@ -1,0 +1,14 @@
+{
+  "p": 1,
+  "facilities": [
+    {"id": "east", "capacity": 7, "fixed_cost": 6}
+  ],
+  "customers": [
+    {"id": "customer-a", "demand": 4},
+    {"id": "customer-b", "demand": 3}
+  ],
+  "unit_transport_cost": {
+    "customer-a": {"east": 5},
+    "customer-b": {"east": 2}
+  }
+}

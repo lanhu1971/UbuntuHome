@@ -50,3 +50,8 @@
 
 - Moved implementations into shared `integrations`, Step 1 `Vrp`, Step 2 `delivery`, and Step 3 `FacLoca` packages. Removed the duplicate compatibility entrypoints. Run the package modules directly.
 - The Google connectivity check now runs only when explicitly launched. Importing its module sends no API request.
+
+### Facility consolidation scenario comparison
+
+- Added JSON comparison for two single-echelon scenarios with the same customer demand. The output includes cost differences, site openings and closures, and reassignments. In the synthetic case, consolidation at the east site increased total cost from 20 to 32 and moved four units of customer A’s demand from west to east.
+- Omit comparative deltas if one scenario yields no solution, and flag comparisons with unproven optimality.

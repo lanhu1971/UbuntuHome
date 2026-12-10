@@ -7,7 +7,7 @@
 1. Read the entrypoints, SQL, and [README database schema](README.en.md#live-database-schema). Inspect `information_schema.columns`, `pg_constraint`, `pg_indexes`, and `geography_columns` in read-only mode, keeping credentials and customer records out of output.
 2. Compare the SQL to the live schema. VRPTW needs `customers.tw_start`, `tw_end`, and the check constraint omitted by the initial SQL. Use a fresh disposable database for setup and sample seeding. The sample script uses `TRUNCATE ... CASCADE`.
 3. Check node indexing, customer ID order, and matrix units. Google matrices use meters and seconds. VRPTW rounds each edge up to minutes and applies windows in minutes after midnight. Keep driving, service, and waiting time distinct.
-4. Check dependencies, syntax, read-only database access, synthetic solver inputs, and mocked HTTP responses. Verify the allowed coordinates and request size before approved live API calls. Limit test discovery because importing `src/test_google_routes.py` sends a request.
+4. Check dependencies, syntax, read-only database access, synthetic solver inputs, and mocked HTTP responses. Verify the allowed coordinates and request size before approved live API calls. Use the dedicated test suite for routine checks. Run `src.integrations.test_google_routes` only for approved live checks.
 5. Review the diff and tracked paths. Keep secrets, backups, and production records out of Git. Mark unverified items and obtain approval after presenting the diff.
 
 ## Development stages

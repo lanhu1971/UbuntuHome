@@ -5,7 +5,7 @@
 - Start with [the README](README.en.md), [the SCM skill](SKILL.en.md), and `git status -sb`. Preserve user changes and existing program behavior during documentation work.
 - Inspect databases in read-only mode. Apply DDL or sample seeding only to an approved, disposable test database. The sample SQL truncates data.
 - Keep credentials, backups, and production data out of logs, diffs, reports, and commits.
-- Validate dependencies, syntax, read-only database access, and synthetic solver inputs. Answer `no` at the billing prompt by default. Obtain approval for live API checks and avoid unscoped test discovery due to `src/test_google_routes.py`.
+- Validate dependencies, syntax, read-only database access, and synthetic solver inputs. Answer `no` at the billing prompt by default. Obtain approval for live API checks and use the dedicated test suite for routine checks.
 - Compare docs with code, mark unverified items, and present changes for approval before committing and pushing. Preserve the `v0.1.0` tag and use normal pushes.
 
 ## Development stages

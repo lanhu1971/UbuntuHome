@@ -4,14 +4,20 @@ import argparse
 import json
 import math
 import tempfile
+import sys
 from pathlib import Path
 from uuid import UUID, uuid5
 
 from sqlalchemy import text
 
-from delivery_report import render_report
-from google_matrix import get_engine
-from solve_vrptw import DEPOT_CLOSE, DEPOT_OPEN, solve_vrptw
+# VS Code's Run Python File starts this file outside its package.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "src.delivery"
+
+from .delivery_report import render_report
+from ..integrations.google_matrix import get_engine
+from ..Vrp.solve_vrptw import DEPOT_CLOSE, DEPOT_OPEN, solve_vrptw
 
 
 PLAN_NAMESPACE = UUID("5bd85efd-6db7-4fd7-951a-6cf9198eeb35")

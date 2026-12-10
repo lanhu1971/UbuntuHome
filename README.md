@@ -53,16 +53,20 @@ scm-optimization/
 │   └── migrations/          # 配送計画保存用のマイグレーション
 ├── tests/                    # STEP 2 の合成データとテスト
 └── src/
-    ├── delivery_plan.py
-    ├── delivery_report.py
-    ├── google_matrix.py
-    ├── compare_vrp.py
-    ├── solve_vrp.py
-    ├── solve_vrptw.py
-    └── test_google_routes.py
+    ├── integrations/        # Google API、共有 DB 接続
+    ├── Vrp/             # STEP 1 の CVRP・VRPTW
+    ├── delivery/            # STEP 2 の計画保存・可視化
+    ├── FacLoca/            # STEP 3 の単段階・二段階拠点配置
+    └── __init__.py            # src パッケージの定義
 ```
 
 ローカルの `.env`、`.venv/`、`sql/backup/`、Python のキャッシュは Git の除外対象です。`data/` にファイルを置く場合は、顧客データなどをステージしないように確認してください。
+
+`Vrp` は `integrations` を利用し、`delivery` は `Vrp` の VRPTW と `integrations` の DB 接続を利用します。`FacLoca` は他のパッケージに依存せず、OR-Tools と入力 JSON で動作します。リポジトリルートでは以下の `python -m src.…` 形式を使えます。
+
+VS Code の「Python ファイルを実行」でも、`src/Vrp/solve_vrptw.py` などのファイルを直接起動できます。入力ファイルやモードを指定する場合は、統合ターミナルから下記の引数付きコマンドを使ってください。
+
+`src/FacLoca/facility_location.py` を引数なしで起動すると、同梱の合成データで容量制約付き拠点配置を実行します。 結果の日本語要約とログ保存先はターミナルに表示されます。JSON は標準出力、要約は標準エラー出力です。ログは既定で一時フォルダーに作成し、引数付き実行では `--log /保存先/結果.log` で新しい保存先を選べます。
 
 ## 実DBの定義
 
@@ -165,7 +169,7 @@ GOOGLE_MAPS_API_KEY=
 
 Google Cloud プロジェクトで請求先を設定して Routes API を有効化し、Routes API に制限したキーを `GOOGLE_MAPS_API_KEY` に設定します。`computeRouteMatrix` に `DRIVE` と `TRAFFIC_UNAWARE` を指定して、距離（m）と時間（秒）の有向行列を取得します。コードは応答の出発地・目的地インデックスでセルを埋め、同一地点の対角セルを 0 とします。小数秒は切り上げます。
 
-拠点を含む地点数を $n$ とすると、リクエストは $n^2$ 要素です。実装の範囲は 2～25 地点、最大625要素です。確認プロンプトがあるプログラムは、要素数と座標の送信可否を確認してから `yes` を入力してください。`src/test_google_routes.py` は実行またはインポートすると確認なしで固定座標の1要素を送るため、通常のテストから除外します。[Google の Routes API ドキュメント](https://developers.google.com/maps/documentation/routes/compute_route_matrix)
+拠点を含む地点数を $n$ とすると、リクエストは $n^2$ 要素です。実装の範囲は 2～25 地点、最大625要素です。確認プロンプトがあるプログラムは、要素数と座標の送信可否を確認してから `yes` を入力してください。`src.integrations.test_google_routes` は実行時に確認なしで固定座標の1要素を送るため、通常のテストでは実行しません。[Google の Routes API ドキュメント](https://developers.google.com/maps/documentation/routes/compute_route_matrix)
 
 ## CVRP・VRPTW の数理モデル
 
@@ -189,11 +193,11 @@ CVRP は5秒、VRPTW は10秒の探索時間制限で、いずれも Guided Loca
 | コマンド | 処理 | 外部 API |
 | --- | --- | --- |
 | `python test_db.py` | PostgreSQL 接続と PostGIS 関数を確認 | なし |
-| `python src/solve_vrp.py` | PostGIS 距離で CVRP を解く | なし |
-| `python src/google_matrix.py` | 道路距離・走行時間行列を表示 | `yes` で呼び出し |
-| `python src/compare_vrp.py` | 道路距離最小と走行時間最小を比較 | `yes` で1回取得 |
-| `python src/solve_vrptw.py` | 容量と時間窓を制約に走行時間を最小化 | `yes` で呼び出し |
-| `python src/test_google_routes.py` | 固定座標1組で疎通確認 | 即時呼び出し |
+| `python -m src.Vrp.solve_vrp` | PostGIS 距離で CVRP を解く | なし |
+| `python -m src.integrations.google_matrix` | 道路距離・走行時間行列を表示 | `yes` で呼び出し |
+| `python -m src.Vrp.compare_vrp` | 道路距離最小と走行時間最小を比較 | `yes` で1回取得 |
+| `python -m src.Vrp.solve_vrptw` | 容量と時間窓を制約に走行時間を最小化 | `yes` で呼び出し |
+| `python -m src.integrations.test_google_routes` | 固定座標1組で疎通確認 | 即時呼び出し |
 
 ## v0.2.0 配送計画レポート
 
@@ -201,7 +205,7 @@ CVRP は5秒、VRPTW は10秒の探索時間制限で、いずれも Guided Loca
 
 ```bash
 scm_report_dir=$(mktemp -d)
-python src/delivery_plan.py solve tests/fixtures/delivery_scenario.json "$scm_report_dir/plan"
+python -m src.delivery.delivery_plan solve tests/fixtures/delivery_scenario.json "$scm_report_dir/plan"
 ```
 
 - `report.html` をブラウザーで開くと、訪問順の略図、車両別スケジュール、走行・待機・作業のガントチャート、走行距離・時間・積載率が表示されます。
@@ -217,13 +221,13 @@ python src/delivery_plan.py solve tests/fixtures/delivery_scenario.json "$scm_re
 
 ```bash
 psql -X -v ON_ERROR_STOP=1 -h localhost -U scm_app -d scm_sandbox -f sql/migrations/002_delivery_plans.sql
-python src/delivery_plan.py solve tests/fixtures/delivery_scenario.json "$scm_report_dir/saved" --save
+python -m src.delivery.delivery_plan solve tests/fixtures/delivery_scenario.json "$scm_report_dir/saved" --save
 ```
 
 表示された計画 ID を指定して再出力します。
 
 ```bash
-python src/delivery_plan.py export PLAN_ID "$scm_report_dir/reloaded"
+python -m src.delivery.delivery_plan export PLAN_ID "$scm_report_dir/reloaded"
 ```
 
 同じ内容の計画を保存すると同じ計画 ID になります。保存はトランザクション内で実行し、同じ ID の保存で行は重複しません。
@@ -235,8 +239,8 @@ python src/delivery_plan.py export PLAN_ID "$scm_report_dir/reloaded"
 合成シナリオから開設拠点と顧客の割り当てを求め、JSON を標準出力に出します。DB 接続や外部 API は不要です。
 
 ```bash
-python src/facility_location.py tests/fixtures/facility_scenario.json --mode p-median
-python src/facility_location.py tests/fixtures/facility_scenario.json --mode capacitated
+python -m src.FacLoca.facility_location tests/fixtures/facility_scenario.json --mode p-median
+python -m src.FacLoca.facility_location tests/fixtures/facility_scenario.json --mode capacitated
 ```
 
 `p-median` は開設数 `p` を固定し、需要で重み付けした輸送費を最小化します。`capacitated` は拠点容量を守り、輸送費と拠点固定費の合計を最小化します。詳細は[拠点配置モデル](docs/design.md#拠点配置モデルv030)を参照してください。
@@ -246,7 +250,7 @@ python src/facility_location.py tests/fixtures/facility_scenario.json --mode cap
 工場と DC の開閉を二値変数、区間出荷量を連続変数として、OR-Tools の SCIP で固定費と輸送費を最小化します。顧客需要は複数 DC から満たせます。
 
 ```bash
-python src/scm_solver_examples.py network tests/fixtures/two_echelon_scenario.json
+python -m src.FacLoca.scm_solver_examples network tests/fixtures/two_echelon_scenario.json
 ```
 
 合成シナリオの最適費用は 51 です。内訳は工場固定費 22、DC 固定費 7、入荷輸送費 10、出荷輸送費 12 です。Excel 資料の 6 工場・3 DC・3 顧客の最適値は、元の費用・容量表が未提供のため未検証です。[二段階拠点配置モデル](docs/design.md#二段階拠点配置モデル)
@@ -293,11 +297,11 @@ $$
 python -m pip check
 python -m compileall -q test_db.py src
 PGOPTIONS='-c default_transaction_read_only=on' python test_db.py
-PGOPTIONS='-c default_transaction_read_only=on' python src/solve_vrp.py
-printf 'no\n' | PGOPTIONS='-c default_transaction_read_only=on' python src/solve_vrptw.py
+PGOPTIONS='-c default_transaction_read_only=on' python -m src.Vrp.solve_vrp
+printf 'no\n' | PGOPTIONS='-c default_transaction_read_only=on' python -m src.Vrp.solve_vrptw
 ```
 
-最後のコマンドは DB から時間窓を読み、課金確認で終了します。比較版や行列表示も `no` で入力読込まで確認できます。DB テストの出力には接続先 DB 名やロール名が、配送プログラムの出力には地点名などが含まれ得るため、共有前に確認してください。VRPTW の計算を単体で確認するには `solve_vrptw()` に合成ノード、車両、秒の行列を渡します。行列処理のテストには `requests.post` のモックを使えます。リポジトリ全体を無指定でテスト収集すると、`test_google_routes.py` がインポートされる場合があります。
+最後のコマンドは DB から時間窓を読み、課金確認で終了します。比較版や行列表示も `no` で入力読込まで確認できます。DB テストの出力には接続先 DB 名やロール名が、配送プログラムの出力には地点名などが含まれ得るため、共有前に確認してください。VRPTW の計算を単体で確認するには `solve_vrptw()` に合成ノード、車両、秒の行列を渡します。行列処理のテストには `requests.post` のモックを使えます。通常のテストは下記のコマンドで `tests/` に限定します。
 
 STEP 2 の自動テストは実 API を呼び出しません。
 

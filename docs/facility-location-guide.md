@@ -33,11 +33,13 @@ printf '%s\n' "$scm_output"
 | `unit_transport_cost` | 顧客 × 候補拠点すべての単位需要あたり輸送費 |
 | `p` | P-Median で開設する拠点数 |
 
+VS Code で `src/FacLoca/facility_location.py` を開き、「Python ファイルを実行」を選ぶと、引数なしで容量制約付きの合成例が動きます。 結果の要約と一時フォルダーのログ保存先がターミナルに表示されます。再計算時は `--log` で新しいログファイルを指定できます。
+
 同じ入力を2通りの条件で計算します。P-Median は開設数を固定し、輸送費を最小化します。容量制約付きモデルは拠点容量の範囲で、輸送費と固定費の合計を最小化します。いずれも各顧客の全需要を一つの開設拠点に割り当てます。
 
 ```bash
-python src/facility_location.py tests/fixtures/facility_scenario.json --mode p-median > "$scm_output/p-median.json"
-python src/facility_location.py tests/fixtures/facility_scenario.json --mode capacitated > "$scm_output/capacitated.json"
+python -m src.FacLoca.facility_location tests/fixtures/facility_scenario.json --mode p-median > "$scm_output/p-median.json"
+python -m src.FacLoca.facility_location tests/fixtures/facility_scenario.json --mode capacitated > "$scm_output/capacitated.json"
 code --reuse-window "$scm_output/p-median.json" "$scm_output/capacitated.json"
 ```
 
@@ -61,7 +63,7 @@ JSON の `status` が `OPTIMAL`、`facilities` に選ばれた拠点、`assignme
 | `outbound_unit_cost` | DC × 顧客の全区間の単位輸送費 |
 
 ```bash
-python src/scm_solver_examples.py network tests/fixtures/two_echelon_scenario.json > "$scm_output/facility-network-result.json"
+python -m src.FacLoca.scm_solver_examples network tests/fixtures/two_echelon_scenario.json > "$scm_output/facility-network-result.json"
 code --reuse-window "$scm_output/facility-network-result.json"
 ```
 
@@ -89,8 +91,8 @@ code --reuse-window "$scm_output/my-facilities.json" "$scm_output/my-network.jso
 編集して保存後、再実行します。開設数を固定して比較する場合は、最初のコマンドで `--mode p-median` を指定します。
 
 ```bash
-python src/facility_location.py "$scm_output/my-facilities.json" --mode capacitated > "$scm_output/my-facilities-result.json"
-python src/scm_solver_examples.py network "$scm_output/my-network.json" > "$scm_output/my-network-result.json"
+python -m src.FacLoca.facility_location "$scm_output/my-facilities.json" --mode capacitated > "$scm_output/my-facilities-result.json"
+python -m src.FacLoca.scm_solver_examples network "$scm_output/my-network.json" > "$scm_output/my-network-result.json"
 code --reuse-window "$scm_output/my-facilities-result.json" "$scm_output/my-network-result.json"
 ```
 
@@ -108,7 +110,7 @@ PYTHONPATH=src python -m unittest discover -s tests -p 'test_scm_solver_examples
 ### 参考　Excel 資料の利益最大化 LP
 
 ```bash
-python src/scm_solver_examples.py shipment
+python -m src.FacLoca.scm_solver_examples shipment
 ```
 
 `status` は `OPTIMAL`、出荷量は店舗 A が30、店舗 B が20、最大利益は 7,200 です。浮動小数点の丸めにより、出荷量は 30 や 20 に近い小数として表示される場合があります。

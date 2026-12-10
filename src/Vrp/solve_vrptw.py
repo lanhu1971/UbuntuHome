@@ -7,10 +7,18 @@ Time windows constrain arrival/service start time.
 Service time is included in transit to the next node.
 """
 
+import sys
+from pathlib import Path
+
 from ortools.constraint_solver import pywrapcp, routing_enums_pb2
 from sqlalchemy import text
 
-from google_matrix import get_engine, get_google_matrix, load_locations
+# VS Code's Run Python File starts this file outside its package.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "src.Vrp"
+
+from ..integrations.google_matrix import get_engine, get_google_matrix, load_locations
 
 DEPOT_OPEN = 8 * 60
 DEPOT_CLOSE = 17 * 60

@@ -4,11 +4,17 @@ import argparse
 import json
 import math
 import os
+import sys
 from pathlib import Path
 
 import requests
 
-from google_matrix import waypoint
+# VS Code's Run Python File starts this file outside its package.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "src.integrations"
+
+from .google_matrix import waypoint
 
 
 ROUTES_URL = "https://routes.googleapis.com/directions/v2:computeRoutes"

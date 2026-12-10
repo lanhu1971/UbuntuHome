@@ -3,6 +3,8 @@
 import argparse
 import json
 import math
+import sys
+import tempfile
 from pathlib import Path
 
 from ortools.sat.python import cp_model
@@ -103,18 +105,86 @@ def solve_facility_location(scenario, mode, time_limit=10.0):
     return result
 
 
+def result_log(result, scenario, scenario_path, time_limit):
+    statuses = {
+        "OPTIMAL": "最適性を確認",
+        "FEASIBLE": "実行可能解（最適性は未証明）",
+        "INFEASIBLE": "条件を満たす解なし",
+        "UNKNOWN": "探索上限内に解の有無を確定できず",
+    }
+    status = result["status"]
+    lines = [
+        "拠点配置最適化の結果",
+        f"入力ファイル  {scenario_path.name}",
+        f"モデル        {result['mode']}",
+        f"探索上限      {time_limit:g} 秒",
+        f"結果          {status}（{statuses.get(status, status)}）",
+    ]
+    if "facilities" not in result:
+        return "\n".join(lines) + "\n"
+
+    opened = {row["facility_id"] for row in result["facilities"]}
+    closed = [row["id"] for row in scenario["facilities"] if row["id"] not in opened]
+    fixed = f"{result['fixed_cost']:,}" if result["mode"] == "capacitated" else "対象外"
+    lines.extend([
+        "",
+        f"総費用  {result['total_cost']:,}  |  輸送費  {result['transport_cost']:,}  |  固定費  {fixed}",
+        "",
+        "開設拠点",
+    ])
+    for row in result["facilities"]:
+        j = row["facility_id"]
+        demand = row["assigned_demand"]
+        load = f"需要 {demand:,}"
+        if "capacity" in row:
+            load += f" / 容量 {row['capacity']:,}"
+        lines.append(f"  {j}  {load}")
+        for assignment in result["assignments"]:
+            if assignment["facility_id"] == j:
+                lines.append(
+                    f"    {assignment['customer_id']}  "
+                    f"需要 {assignment['demand']:,}  輸送費 {assignment['transport_cost']:,}"
+                )
+    lines.extend(["", "閉鎖拠点", "  " + ("、".join(closed) if closed else "なし")])
+    return "\n".join(lines) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("scenario", type=Path)
     parser.add_argument("--mode", choices=("p-median", "capacitated"), required=True)
     parser.add_argument("--time-limit", type=float, default=10.0)
-    args = parser.parse_args()
+    parser.add_argument("--log", type=Path, help="Save the report at a new path")
+    arguments = sys.argv[1:]
+    if not arguments:
+        sample = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "facility_scenario.json"
+        print("同梱の合成データで容量制約付き拠点配置を実行します。", file=sys.stderr)
+        arguments = [str(sample), "--mode", "capacitated"]
+    args = parser.parse_args(arguments)
     try:
         scenario = json.loads(args.scenario.read_text(encoding="utf-8"))
         result = solve_facility_location(scenario, args.mode, args.time_limit)
     except (OSError, KeyError, TypeError, ValueError) as error:
         parser.error(str(error))
     print(json.dumps(result, ensure_ascii=False, indent=2))
+    report = result_log(result, scenario, args.scenario, args.time_limit)
+    try:
+        if args.log is None:
+            with tempfile.NamedTemporaryFile(
+                mode="w", encoding="utf-8", prefix="facility-location-", suffix=".log", delete=False,
+            ) as log:
+                log.write(report)
+                log_path = Path(log.name)
+        else:
+            log_path = args.log
+            with log_path.open("x", encoding="utf-8") as log:
+                log.write(report)
+    except OSError as error:
+        print(f"結果ログを保存できません: {error}", file=sys.stderr)
+        return 1
+    print(file=sys.stderr)
+    print(report, end="", file=sys.stderr)
+    print(f"ログ保存先: {log_path.resolve()}", file=sys.stderr)
     return 0 if result["status"] in ("FEASIBLE", "OPTIMAL") else 1
 
 

@@ -1,15 +1,39 @@
 import copy
 import json
+import os
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
-from facility_location import solve_facility_location
+from src.FacLoca.facility_location import solve_facility_location
 
 
 class FacilityLocationTests(unittest.TestCase):
     def setUp(self):
         path = Path(__file__).parent / "fixtures" / "facility_scenario.json"
         self.scenario = json.loads(path.read_text(encoding="utf-8"))
+
+    def test_direct_launch_runs_bundled_example_without_arguments(self):
+        script = Path(__file__).resolve().parents[1] / "src" / "FacLoca" / "facility_location.py"
+        with tempfile.TemporaryDirectory() as directory:
+            run = subprocess.run(
+                [sys.executable, str(script)], cwd=directory,
+                capture_output=True, text=True, check=True,
+                env=os.environ | {"TMPDIR": directory},
+            )
+            logs = list(Path(directory).glob("facility-location-*.log"))
+            self.assertEqual(len(logs), 1)
+            report = logs[0].read_text(encoding="utf-8")
+            self.assertIn("総費用  20", report)
+            self.assertIn("容量 5", report)
+            self.assertIn("customer-a", report)
+            self.assertIn("閉鎖拠点", report)
+            self.assertIn(str(logs[0]), run.stderr)
+        result = json.loads(run.stdout)
+        self.assertEqual((result["mode"], result["status"], result["total_cost"]),
+                         ("capacitated", "OPTIMAL", 20))
 
     def test_p_median_opens_one_facility(self):
         result = solve_facility_location(self.scenario, "p-median")

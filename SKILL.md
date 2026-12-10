@@ -10,7 +10,7 @@ description: SCM 最適化リポジトリで PostgreSQL・PostGIS の定義、Go
 1. [README.md](README.md) の実行方法と DB 定義を参照し、対象の Python エントリーポイントと SQL を読む。実DBの定義が必要なら、読み取り専用接続で `information_schema.columns`、`pg_constraint`、`pg_indexes`、`geography_columns` を照会する。接続値や顧客データを出力しない。
 2. SQL と実DBの差分を確認する。VRPTW は `customers.tw_start` と `tw_end` が必要。これらと CHECK 制約は既存の初期化 SQL には含まれていない。初期化・サンプル投入は必要な場合に新規の使い捨て DB で行う。`insert_sample_data.sql` は `TRUNCATE ... CASCADE` を実行する。
 3. 拠点をノード0、顧客を ID 順で扱う行列とソルバーの前提を照合する。Google 行列は道路距離 m と走行時間 秒。VRPTW は各辺の時間を分に切り上げ、当日午前0時からの分で時間窓を適用する。距離、走行時間、作業時間、待ち時間の違いを出力と文書で明確にする。
-4. 依存・構文・DB 読み取りを確認する。ソルバーに合成行列を渡し、HTTP が必要な分岐はモックで確認する。実 API が必要な場合は許可された座標と要素数を確認する。`src/test_google_routes.py` はインポート時にも呼び出すため、無指定のテスト収集を避ける。
+4. 依存・構文・DB 読み取りを確認する。ソルバーに合成行列を渡し、HTTP が必要な分岐はモックで確認する。実 API が必要な場合は許可された座標と要素数を確認する。通常のテスト収集は `tests/` に限定し、`src.integrations.test_google_routes` は承認済みの疎通確認でのみ実行する。
 5. 変更差分と Git の追跡対象を確認する。秘密値、DB バックアップ、実データを追加しない。未確認事項を明記し、コミットと push は差分を提示して承認を得てから実行する。
 
 ## 段階開発

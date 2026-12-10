@@ -5,7 +5,7 @@
 - 作業開始時に [README.md](README.md) で入口と実DB定義を確認し、[SKILL.md](SKILL.md) の調査・検証手順を読む。`git status -sb` で利用者の変更を確認し、依頼範囲のファイルだけを編集する。文書作業では既存機能を維持する。
 - DB の照会は読み取り専用で実行する。既存 DB に DDL や更新を適用せず、`sql/insert_sample_data.sql` は新規の使い捨て DB に限定する。
 - `.env` の値、API キー、DB パスワード、バックアップ、実データを出力・コミットしない。依存・構文・DB の読み取りと、合成行列によるソルバー確認を優先する。
-- Google Routes API の課金プロンプトには通常 `no` を入力する。実 API の試験には承認を求める。`src/test_google_routes.py` はインポートするだけで HTTP を呼び出すため、無指定のテスト収集からも外す。
+- Google Routes API の課金プロンプトには通常 `no` を入力する。実 API の試験には承認を求める。`src.integrations.test_google_routes` は承認済みの疎通確認でのみ実行する。
 - 文書と実装を照合し、未確認事項を明記する。コミットと push の前に差分を提示して承認を得る。`v0.1.0` タグを変更せず、強制 push を行わない。
 
 ## 段階開発

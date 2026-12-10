@@ -45,3 +45,8 @@
 - P-median selected only the east facility with a transport cost of 26. The capacitated model opened both facilities with a transport cost of 10 and fixed costs of 10. Both objectives were proven optimal under their respective models, which use different opening rules and cost terms.
 - Added the Excel reference's two-echelon factory-to-DC-to-customer model with OR-Tools SCIP. The synthetic optimum was 51. Tests verified zero flow through closed sites, split demand across DCs, and infeasibility with insufficient capacity.
 - Reproduced the reference shipment LP with OR-Tools GLOP: 30 units for Store A, 20 for Store B, and profit of 7,200. The reported Excel network cost of 2,193,900 remains unverified without the original tables.
+
+### Source package organization
+
+- Moved implementations into shared `integrations`, Step 1 `Vrp`, Step 2 `delivery`, and Step 3 `FacLoca` packages. Removed the duplicate compatibility entrypoints. Run the package modules directly.
+- The Google connectivity check now runs only when explicitly launched. Importing its module sends no API request.

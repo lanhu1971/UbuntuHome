@@ -3,11 +3,17 @@
 import argparse
 import json
 import math
+import sys
 from pathlib import Path
 
 from ortools.linear_solver import pywraplp
 
-from facility_location import index_records
+# VS Code's Run Python File starts this file outside its package.
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    __package__ = "src.FacLoca"
+
+from .facility_location import index_records
 
 
 def shipment_profit():

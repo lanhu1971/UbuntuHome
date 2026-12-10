@@ -33,11 +33,13 @@ Open the [single-echelon JSON fixture](../tests/fixtures/facility_scenario.json)
 | `unit_transport_cost` | Cost per demand unit for every customer–facility pair |
 | `p` | Number of sites to open in P-median mode |
 
+Open `src/FacLoca/facility_location.py` in VS Code and select **Run Python File** to run the bundled capacitated example without arguments. The terminal shows a Japanese summary and the path to its temporary log. You can use `--log` to save subsequent runs to a new file.
+
 P-median fixes the number of open sites and minimizes transport cost. The capacitated model minimizes transport plus fixed costs subject to site capacities. Both allocate each customer's full demand to one open site.
 
 ```bash
-python src/facility_location.py tests/fixtures/facility_scenario.json --mode p-median > "$scm_output/p-median.json"
-python src/facility_location.py tests/fixtures/facility_scenario.json --mode capacitated > "$scm_output/capacitated.json"
+python -m src.FacLoca.facility_location tests/fixtures/facility_scenario.json --mode p-median > "$scm_output/p-median.json"
+python -m src.FacLoca.facility_location tests/fixtures/facility_scenario.json --mode capacitated > "$scm_output/capacitated.json"
 code --reuse-window "$scm_output/p-median.json" "$scm_output/capacitated.json"
 ```
 
@@ -61,7 +63,7 @@ Open the [network JSON fixture](../tests/fixtures/two_echelon_scenario.json). It
 | `outbound_unit_cost` | Unit cost for every DC–customer pair |
 
 ```bash
-python src/scm_solver_examples.py network tests/fixtures/two_echelon_scenario.json > "$scm_output/facility-network-result.json"
+python -m src.FacLoca.scm_solver_examples network tests/fixtures/two_echelon_scenario.json > "$scm_output/facility-network-result.json"
 code --reuse-window "$scm_output/facility-network-result.json"
 ```
 
@@ -89,8 +91,8 @@ code --reuse-window "$scm_output/my-facilities.json" "$scm_output/my-network.jso
 Save the edits and rerun. Use `--mode p-median` in the first command if you want a fixed facility count.
 
 ```bash
-python src/facility_location.py "$scm_output/my-facilities.json" --mode capacitated > "$scm_output/my-facilities-result.json"
-python src/scm_solver_examples.py network "$scm_output/my-network.json" > "$scm_output/my-network-result.json"
+python -m src.FacLoca.facility_location "$scm_output/my-facilities.json" --mode capacitated > "$scm_output/my-facilities-result.json"
+python -m src.FacLoca.scm_solver_examples network "$scm_output/my-network.json" > "$scm_output/my-network-result.json"
 code --reuse-window "$scm_output/my-facilities-result.json" "$scm_output/my-network-result.json"
 ```
 
@@ -108,7 +110,7 @@ Expect four single-echelon tests and three tests for the network and reference p
 ### Reference: Excel shipment-profit LP
 
 ```bash
-python src/scm_solver_examples.py shipment
+python -m src.FacLoca.scm_solver_examples shipment
 ```
 
 Expect `OPTIMAL`, roughly 30 units for Store A and 20 for Store B, and maximum profit of 7,200. Displayed quantities can differ slightly from integers due to floating-point rounding.

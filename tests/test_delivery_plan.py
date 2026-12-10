@@ -11,7 +11,7 @@ from pathlib import Path
 
 from sqlalchemy import create_engine, text
 
-from delivery_plan import build_plan, export_plan, geojson_layers, load_plan, store_plan
+from src.delivery.delivery_plan import build_plan, export_plan, geojson_layers, load_plan, store_plan
 
 
 FIXTURE = Path(__file__).parent / "fixtures" / "delivery_scenario.json"

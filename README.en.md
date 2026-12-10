@@ -36,7 +36,10 @@ flowchart LR
 
 | Path | Purpose |
 | --- | --- |
-| `src/` | Solvers, Google API clients, and delivery plan reporting |
+| `src/integrations/` | Google API clients and shared database access |
+| `src/Vrp/` | Step 1 CVRP and VRPTW |
+| `src/delivery/` | Step 2 delivery planning, persistence, and reports |
+| `src/FacLoca/` | Step 3 single- and two-echelon facility location |
 | `sql/` | Initial schema, sample data, and migrations |
 | `tests/` | Automated tests and synthetic fixtures |
 | `data/` | QGIS and Google Maps sample artifacts |
@@ -44,6 +47,12 @@ flowchart LR
 | `test_db.py`, `requirements.txt` | Database connection check and pinned Python dependencies |
 
 Git ignores local `.env`, `.venv/`, `sql/backup/`, and Python caches. Keep customer data and production outputs outside Git.
+
+Routing uses the integrations package. Delivery planning uses the VRPTW solver and shared database access. Facility location uses OR-Tools and JSON inputs independently of the other packages. Use the `python -m src.…` commands below from the repository root.
+
+VS Code’s **Run Python File** can launch files such as `src/Vrp/solve_vrptw.py` directly. For commands that require an input file or mode, pass the arguments below in the integrated terminal.
+
+Launching `src/FacLoca/facility_location.py` without arguments runs the bundled synthetic capacitated example. The terminal prints a Japanese summary and its log path on standard error. JSON remains on standard output. Logs are saved in a temporary directory by default. Use `--log /path/to/result.log` with a scenario and mode to choose a new file.
 
 ## Live database schema
 
@@ -143,7 +152,7 @@ GOOGLE_MAPS_API_KEY=
 
 Set up billing, enable Routes API in Google Cloud, and use a restricted key in `GOOGLE_MAPS_API_KEY`. The road matrix uses `computeRouteMatrix` with `DRIVE` and `TRAFFIC_UNAWARE`. It fills a directed matrix by origin and destination indices, sets diagonal cells to zero, and rounds fractional seconds up.
 
-For $n$ locations including the depot, each request contains $n^2$ elements. This implementation accepts 2–25 locations and at most 625 elements. Check the element count and authorization to transmit coordinates before answering `yes`. Running or importing `src/test_google_routes.py` sends a request for one fixed pair without prompting. Use explicit test discovery. [Google Routes API documentation](https://developers.google.com/maps/documentation/routes/compute_route_matrix)
+For $n$ locations including the depot, each request contains $n^2$ elements. This implementation accepts 2–25 locations and at most 625 elements. Check the element count and authorization to transmit coordinates before answering `yes`. Running `src.integrations.test_google_routes` sends a request for one fixed pair without prompting. Use the dedicated test suite for routine checks. [Google Routes API documentation](https://developers.google.com/maps/documentation/routes/compute_route_matrix)
 
 ## CVRP and VRPTW models
 
@@ -167,11 +176,11 @@ Activate the virtual environment and run from the repository root.
 | Command | Purpose | External API |
 | --- | --- | --- |
 | `python test_db.py` | Check PostgreSQL and PostGIS connectivity | None |
-| `python src/solve_vrp.py` | Solve CVRP using PostGIS distances | None |
-| `python src/google_matrix.py` | Print the road distance and time matrices | On `yes` |
-| `python src/compare_vrp.py` | Compare minimum distance and minimum driving time | One matrix request on `yes` |
-| `python src/solve_vrptw.py` | Minimize driving time subject to capacity and windows | On `yes` |
-| `python src/test_google_routes.py` | Check connectivity for one fixed pair | Immediate request |
+| `python -m src.Vrp.solve_vrp` | Solve CVRP using PostGIS distances | None |
+| `python -m src.integrations.google_matrix` | Print the road distance and time matrices | On `yes` |
+| `python -m src.Vrp.compare_vrp` | Compare minimum distance and minimum driving time | One matrix request on `yes` |
+| `python -m src.Vrp.solve_vrptw` | Minimize driving time subject to capacity and windows | On `yes` |
+| `python -m src.integrations.test_google_routes` | Check connectivity for one fixed pair | Immediate request |
 
 ## v0.2.0 delivery plan report
 
@@ -179,7 +188,7 @@ Solve VRPTW with independently produced matrices that you have permission to sto
 
 ```bash
 scm_report_dir=$(mktemp -d)
-python src/delivery_plan.py solve tests/fixtures/delivery_scenario.json "$scm_report_dir/plan"
+python -m src.delivery.delivery_plan solve tests/fixtures/delivery_scenario.json "$scm_report_dir/plan"
 ```
 
 - Open `report.html` for a stop-order diagram, per-vehicle schedule, driving/waiting/service Gantt chart, distance, time, and capacity utilization.
@@ -194,13 +203,13 @@ Apply the migration to a fresh test database and point `.env` at it. Obtain sepa
 
 ```bash
 psql -X -v ON_ERROR_STOP=1 -h localhost -U scm_app -d scm_sandbox -f sql/migrations/002_delivery_plans.sql
-python src/delivery_plan.py solve tests/fixtures/delivery_scenario.json "$scm_report_dir/saved" --save
+python -m src.delivery.delivery_plan solve tests/fixtures/delivery_scenario.json "$scm_report_dir/saved" --save
 ```
 
 Re-export the plan by replacing `PLAN_ID` with its printed ID.
 
 ```bash
-python src/delivery_plan.py export PLAN_ID "$scm_report_dir/reloaded"
+python -m src.delivery.delivery_plan export PLAN_ID "$scm_report_dir/reloaded"
 ```
 
 Identical plan contents produce the same plan ID. The transactional save avoids duplicate rows for that ID.
@@ -212,8 +221,8 @@ Identical plan contents produce the same plan ID. The transactional save avoids 
 Select facilities and allocate customers from a synthetic scenario. The CLI writes JSON to standard output and needs no database or external API.
 
 ```bash
-python src/facility_location.py tests/fixtures/facility_scenario.json --mode p-median
-python src/facility_location.py tests/fixtures/facility_scenario.json --mode capacitated
+python -m src.FacLoca.facility_location tests/fixtures/facility_scenario.json --mode p-median
+python -m src.FacLoca.facility_location tests/fixtures/facility_scenario.json --mode capacitated
 ```
 
 `p-median` opens exactly `p` facilities and minimizes demand-weighted transport costs. `capacitated` minimizes transport and fixed opening costs subject to site capacities. See the [facility location model](docs/design.en.md#facility-location-model-v030) for details.
@@ -223,7 +232,7 @@ python src/facility_location.py tests/fixtures/facility_scenario.json --mode cap
 The OR-Tools SCIP backend jointly selects which factories and DCs open and how much to ship on each leg. Opening decisions are binary, flows are continuous, and customers can receive shipments from multiple DCs.
 
 ```bash
-python src/scm_solver_examples.py network tests/fixtures/two_echelon_scenario.json
+python -m src.FacLoca.scm_solver_examples network tests/fixtures/two_echelon_scenario.json
 ```
 
 The synthetic optimum is 51, consisting of 22 in factory fixed costs, 7 in DC fixed costs, 10 in inbound transport, and 12 in outbound transport. The reported optimum for the Excel reference with six factories, three DCs, and three customers remains unverified because its cost and capacity tables were unavailable. [Two-echelon facility location model](docs/design.en.md#two-echelon-facility-location-model)
@@ -270,8 +279,8 @@ Routine checks run without a live API request.
 python -m pip check
 python -m compileall -q test_db.py src
 PGOPTIONS='-c default_transaction_read_only=on' python test_db.py
-PGOPTIONS='-c default_transaction_read_only=on' python src/solve_vrp.py
-printf 'no\n' | PGOPTIONS='-c default_transaction_read_only=on' python src/solve_vrptw.py
+PGOPTIONS='-c default_transaction_read_only=on' python -m src.Vrp.solve_vrp
+printf 'no\n' | PGOPTIONS='-c default_transaction_read_only=on' python -m src.Vrp.solve_vrptw
 ```
 
 The last command reads input and cancels at the billing prompt. Answering `no` also checks input loading for the comparison and matrix programs. Review outputs before sharing, since they can include database and role names or stop names. Use a synthetic matrix to test `solve_vrptw()` and mock `requests.post` to test matrix handling.

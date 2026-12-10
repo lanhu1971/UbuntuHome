@@ -61,7 +61,7 @@ $$
 \sum_{i\in I}q_i x_{ij}\le Q_jy_j \quad \forall j\in J.
 $$
 
-これらの式は [CP-SAT 実装](../src/facility_location.py) に対応します。
+これらの式は [CP-SAT 実装](../src/FacLoca/facility_location.py) に対応します。
 
 入力には一意の文字列 ID、正の整数需要、全顧客と全候補の非負整数輸送費を指定します。固定費と需要に比例した輸送費は同じ通貨単位にそろえます。既定の探索上限は 10 秒です。JSON の `OPTIMAL` は最適性が証明された解、`FEASIBLE` は最適性未証明の実行可能解です。`INFEASIBLE` や `UNKNOWN` は割り当てを出力しません。
 
@@ -107,7 +107,7 @@ $$
 
 制約式は順に、工場容量、顧客需要の充足、DC の入出荷一致、DC 容量と開閉の連動を表します。$B_j$ は有効な DC 容量です。全顧客の需要をちょうど満たすため、各 DC の出荷は総需要 $D$ を超えません。容量が指定された場合は小さい方を使い、未指定の場合は $D$ を使います。顧客需要は複数の DC から分割して満たせます。
 
-実装では区間ごとの上限として $x_{ij}\le\min(A_i,B_j)$、$z_{jk}\le\min(B_j,d_k)$ も設定します。これは上記制約から導かれる上限です。開閉は二値、出荷量は連続のため、このモデルは混合整数線形計画（MILP）です。[OR-Tools SCIP 実装](../src/scm_solver_examples.py)
+実装では区間ごとの上限として $x_{ij}\le\min(A_i,B_j)$、$z_{jk}\le\min(B_j,d_k)$ も設定します。これは上記制約から導かれる上限です。開閉は二値、出荷量は連続のため、このモデルは混合整数線形計画（MILP）です。[OR-Tools SCIP 実装](../src/FacLoca/scm_solver_examples.py)
 
 入力 JSON は `factories`（`id`、`capacity`、`fixed_cost`）、`distribution_centers`（`id`、任意の `capacity`、`fixed_cost`）、`customers`（`id`、`demand`）、全区間の `inbound_unit_cost` と `outbound_unit_cost` です。結果は工場と DC の開設・閉鎖一覧、各区間の出荷量と費用内訳を出力します。Excel 例の C34 が費用合計、C35～C38 が四つの費用、D19:D24 と D28:D30 が開閉、J19:L24 と J28:L30 が出荷量に対応します。
 

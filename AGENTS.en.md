@@ -5,7 +5,7 @@
 - Read [the README](README.en.md) and [the SCM skill](SKILL.en.md) and check `git status -sb` before working. Preserve existing user changes and edit only within scope. Maintain program behavior during documentation changes.
 - Use read-only transactions to inspect existing databases. Compare the initial SQL with the live time-window schema. Keep schema changes and sample seeding away from existing data.
 - Load credentials locally. Keep `.env` values, API keys, database passwords, backups, and production records out of logs, diffs, reports, and commits.
-- Validate syntax, dependencies, read-only database access, and synthetic matrices. Answer `no` at billing prompts and obtain approval for live requests. Running or importing `src/test_google_routes.py` sends a live request, so scope test discovery.
+- Validate syntax, dependencies, read-only database access, and synthetic matrices. Answer `no` at billing prompts and obtain approval for live requests. Running `src.integrations.test_google_routes` sends a live request without prompting. Use the dedicated test suite for routine checks.
 - Cross-check code against documentation and mark unverified items. Present changes and obtain approval before committing or pushing. Preserve `v0.1.0` and other existing tags, and use normal pushes.
 
 ## Development stages

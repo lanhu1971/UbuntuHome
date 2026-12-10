@@ -2,7 +2,7 @@ import json
 import unittest
 from pathlib import Path
 
-from scm_solver_examples import shipment_profit, two_echelon_network
+from src.FacLoca.scm_solver_examples import shipment_profit, two_echelon_network
 
 
 class ScmSolverExampleTests(unittest.TestCase):

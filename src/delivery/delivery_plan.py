@@ -68,22 +68,39 @@ def validate_input(data):
             integer(node[key], key)
         if not node["tw_start"] <= node["tw_end"] <= 1440:
             raise ValueError("Invalid time window")
-    depot = nodes[0]
-    if depot["id"] != 1 or depot["demand"] or depot["service_time"]:
-        raise ValueError("Node zero must be depot ID 1 with zero demand and service time")
-    if (depot["tw_start"], depot["tw_end"]) != (DEPOT_OPEN, DEPOT_CLOSE):
-        raise ValueError("Depot time window must be 08:00–17:00")
+    depot_ids = data.get("depot_ids")
+    if depot_ids is None:
+        depot = nodes[0]
+        if depot["id"] != 1 or (depot["tw_start"], depot["tw_end"]) != (DEPOT_OPEN, DEPOT_CLOSE):
+            raise ValueError("Node zero must be depot ID 1 with time window 08:00–17:00")
+        depots = {1}
+    else:
+        if not isinstance(depot_ids, list) or not depot_ids:
+            raise ValueError("depot_ids must be a nonempty array")
+        depots = {integer(value, "depot_ids", minimum=1) for value in depot_ids}
+        if len(depots) != len(depot_ids) or not depots.issubset({node["id"] for node in nodes}):
+            raise ValueError("depot_ids must be distinct IDs from nodes")
+        if len(depots) == len(nodes):
+            raise ValueError("At least one customer is required")
+    for node in nodes:
+        if node["id"] in depots and (node["demand"] or node["service_time"]):
+            raise ValueError("Depots must have zero demand and service time")
+    endpoints = set()
     for vehicle in vehicles:
         integer(vehicle["capacity"], "capacity")
-        if vehicle["start_depot_id"] != 1 or vehicle["end_depot_id"] != 1:
-            raise ValueError("All vehicles must start and end at depot ID 1")
+        endpoints.add(integer(vehicle["start_depot_id"], "start_depot_id", minimum=1))
+        endpoints.add(integer(vehicle["end_depot_id"], "end_depot_id", minimum=1))
+    if endpoints != depots:
+        raise ValueError("Vehicle endpoints must reference the declared depots and use each depot")
     return nodes, vehicles, matrix(data, "distance_m", len(nodes)), matrix(data, "duration_s", len(nodes))
 
 
 def build_plan(data):
     nodes, vehicles, distances, durations = validate_input(data)
     solver_vehicles = [vehicle | {"vehicle_name": vehicle["name"]} for vehicle in vehicles]
-    schedules = solve_vrptw(nodes, solver_vehicles, durations, capture_schedule=True)
+    schedules = solve_vrptw(
+        nodes, solver_vehicles, durations, capture_schedule=True, depot_ids=data.get("depot_ids"),
+    )
     if schedules is None:
         raise ValueError("No feasible VRPTW solution found")
 

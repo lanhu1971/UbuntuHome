@@ -2,6 +2,10 @@
 
 [日本語](CHANGELOG.md) · English
 
+## v0.4.0 (in development)
+
+- Added multiple depots, per-vehicle departure and return depots and capacities, and per-depot operating windows to delivery planning.
+
 ## v0.3.0 (in development)
 
 - Added P-median and capacitated facility location solvers with site selection, single-source demand allocation, and a JSON breakdown of transport and fixed costs.

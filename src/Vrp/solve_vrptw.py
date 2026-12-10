@@ -87,19 +87,28 @@ def prepare_nodes():
     return nodes
 
 
-def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False):
+def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, depot_ids=None):
     n = len(nodes)
     v = len(vehicles)
 
     if v == 0:
         raise ValueError("No vehicles found")
 
-    if any(
-        vehicle["start_depot_id"] != 1
-        or vehicle["end_depot_id"] != 1
-        for vehicle in vehicles
-    ):
-        raise ValueError("This demo requires depot_id=1")
+    if depot_ids is None:
+        if any(
+            vehicle["start_depot_id"] != 1 or vehicle["end_depot_id"] != 1
+            for vehicle in vehicles
+        ):
+            raise ValueError("This demo requires depot_id=1")
+        starts = ends = [0] * v
+        windows = {0: (DEPOT_OPEN, DEPOT_CLOSE)}
+    else:
+        depot_indices = {node["id"]: i for i, node in enumerate(nodes) if node["id"] in depot_ids}
+        starts = [depot_indices[vehicle["start_depot_id"]] for vehicle in vehicles]
+        ends = [depot_indices[vehicle["end_depot_id"]] for vehicle in vehicles]
+        windows = {i: (nodes[i]["tw_start"], nodes[i]["tw_end"]) for i in depot_indices.values()}
+
+    customer_indices = [i for i in range(n) if i not in windows]
 
     # Round each travel time up to a whole minute.
     travel = [
@@ -107,7 +116,7 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False):
         for row in duration_seconds
     ]
 
-    manager = pywrapcp.RoutingIndexManager(n, v, 0)
+    manager = pywrapcp.RoutingIndexManager(n, v, starts, ends)
     routing = pywrapcp.RoutingModel(manager)
 
     def travel_callback(from_index, to_index):
@@ -117,6 +126,9 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False):
 
     travel_id = routing.RegisterTransitCallback(travel_callback)
     routing.SetArcCostEvaluatorOfAllVehicles(travel_id)
+    for vehicle_id, (start, end) in enumerate(zip(starts, ends, strict=True)):
+        if start != end:
+            routing.SetVehicleUsedWhenEmpty(True, vehicle_id)
 
     def time_callback(from_index, to_index):
         i = manager.IndexToNode(from_index)
@@ -128,14 +140,14 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False):
     routing.AddDimension(
         time_id,
         MAX_WAIT,
-        DEPOT_CLOSE,
+        max(close for _, close in windows.values()),
         False,
         "Time",
     )
 
     time_dim = routing.GetDimensionOrDie("Time")
 
-    for node_id in range(1, n):
+    for node_id in customer_indices:
         index = manager.NodeToIndex(node_id)
         time_dim.CumulVar(index).SetRange(
             nodes[node_id]["tw_start"],
@@ -143,7 +155,7 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False):
         )
 
     if capture_schedule:
-        for node_id in range(1, n):
+        for node_id in customer_indices:
             index = manager.NodeToIndex(node_id)
             routing.AddVariableMinimizedByFinalizer(time_dim.CumulVar(index))
 
@@ -151,12 +163,8 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False):
         start = routing.Start(vehicle_id)
         end = routing.End(vehicle_id)
 
-        time_dim.CumulVar(start).SetRange(
-            DEPOT_OPEN, DEPOT_CLOSE
-        )
-        time_dim.CumulVar(end).SetRange(
-            DEPOT_OPEN, DEPOT_CLOSE
-        )
+        time_dim.CumulVar(start).SetRange(*windows[starts[vehicle_id]])
+        time_dim.CumulVar(end).SetRange(*windows[ends[vehicle_id]])
 
         routing.AddVariableMinimizedByFinalizer(
             time_dim.CumulVar(start)
@@ -243,9 +251,9 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False):
         if capture_schedule:
             if finish != solution.Max(finish_var):
                 raise RuntimeError("Return time is not fixed")
-            schedule.append((0, finish))
+            schedule.append((ends[vehicle_id], finish))
             schedules.append(schedule)
-        print(f"  {hhmm(finish)}  {nodes[0]['name']} (return)")
+        print(f"  {hhmm(finish)}  {nodes[ends[vehicle_id]]['name']} (return)")
         print(f"  Load: {route_load}/{vehicle['capacity']}")
         print(f"  Driving time: {route_travel} min")
 

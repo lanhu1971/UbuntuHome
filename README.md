@@ -232,6 +232,15 @@ python -m src.delivery.delivery_plan export PLAN_ID "$scm_report_dir/reloaded"
 
 同じ内容の計画を保存すると同じ計画 ID になります。保存はトランザクション内で実行し、同じ ID の保存で行は重複しません。
 
+## v0.4.0 複数デポの配送計画（開発中）
+
+配送入力 JSON に `depot_ids` を記載すると、車両ごとに出発・帰着デポ、容量を指定できます。各デポの時間窓は `nodes` で指定します。
+
+```bash
+scm_multi_dir=$(mktemp -d)
+python -m src.delivery.delivery_plan solve tests/fixtures/multi_depot_scenario.json "$scm_multi_dir/plan"
+```
+
 ## v0.3.0 拠点配置最適化（開発中）
 
 [VS Code での拠点配置最適化の利用手順](docs/facility-location-guide.md)

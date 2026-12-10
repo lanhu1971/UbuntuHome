@@ -214,6 +214,15 @@ python -m src.delivery.delivery_plan export PLAN_ID "$scm_report_dir/reloaded"
 
 Identical plan contents produce the same plan ID. The transactional save avoids duplicate rows for that ID.
 
+## v0.4.0 multi-depot delivery planning (in development)
+
+Add `depot_ids` to the delivery input JSON to set departure and return depots and capacities per vehicle. Set each depot’s operating window in `nodes`.
+
+```bash
+scm_multi_dir=$(mktemp -d)
+python -m src.delivery.delivery_plan solve tests/fixtures/multi_depot_scenario.json "$scm_multi_dir/plan"
+```
+
 ## v0.3.0 facility location optimization (in development)
 
 [Step-by-step facility location guide for VS Code](docs/facility-location-guide.en.md)

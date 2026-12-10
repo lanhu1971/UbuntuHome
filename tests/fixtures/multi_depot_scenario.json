@@ -1,0 +1,26 @@
+{
+  "input_source": "independent",
+  "depot_ids": [10, 20],
+  "nodes": [
+    {"id": 10, "name": "West depot", "lon": 135.49, "lat": 34.71, "demand": 0, "service_time": 0, "tw_start": 480, "tw_end": 600},
+    {"id": 20, "name": "East depot", "lon": 135.52, "lat": 34.71, "demand": 0, "service_time": 0, "tw_start": 540, "tw_end": 720},
+    {"id": 11, "name": "West customer", "lon": 135.48, "lat": 34.72, "demand": 2, "service_time": 10, "tw_start": 490, "tw_end": 500},
+    {"id": 21, "name": "East customer", "lon": 135.53, "lat": 34.72, "demand": 4, "service_time": 15, "tw_start": 550, "tw_end": 570}
+  ],
+  "vehicles": [
+    {"id": 1, "name": "West vehicle", "capacity": 2, "start_depot_id": 10, "end_depot_id": 10},
+    {"id": 2, "name": "East vehicle", "capacity": 5, "start_depot_id": 20, "end_depot_id": 20}
+  ],
+  "distance_m": [
+    [0, 3600, 1800, 4800],
+    [3700, 0, 4100, 1600],
+    [1900, 4200, 0, 5100],
+    [4600, 1700, 5200, 0]
+  ],
+  "duration_s": [
+    [0, 420, 180, 540],
+    [420, 0, 480, 180],
+    [240, 480, 0, 600],
+    [540, 240, 600, 0]
+  ]
+}

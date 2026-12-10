@@ -64,3 +64,7 @@
 
 - Exported one VRPTW input per active facility, carrying customer windows, vehicles, and an independent directed cost matrix. Verified the existing solver and HTML report for the two-site baseline and the one-site consolidation.
 - Both plans visited each of the two customers once within vehicle capacity and service windows. No live database or Google API was used.
+
+### v0.4.0 multi-depot routing
+
+- Added explicit multi-depot inputs. Verified two depots, different vehicle capacities and depot windows, different start/end depots, and repositioning a vehicle without customer assignments on synthetic data.

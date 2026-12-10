@@ -120,3 +120,7 @@ Input JSON includes `factories` (`id`, `capacity`, `fixed_cost`), `distribution_
 | Two-echelon | Open factories `f1` and `f2` and DCs `dc1` and `dc2`. The four cost components are 22, 7, 10, and 12, for a total of 51. |
 
 All three synthetic scenarios returned `OPTIMAL`. The Excel reference's reported network optimum of 2,193,900 remains unverified without the original cost and capacity tables. [Execution and verification guide](facility-location-guide.en.md)
+
+## Multi-depot VRPTW (v0.4.0)
+
+Vehicles have fixed start and end depots and individual capacities. Customer visits respect their service windows, and route endpoints respect the corresponding depot operating windows. Every ID in `depot_ids` identifies a node with zero demand and service time and must be used as a vehicle endpoint. A vehicle with different start and end depots is repositioned even when no customer is assigned, and its driving time is included. Omitting `depot_ids` preserves the original single-depot model with depot ID 1 and a window of 08:00–17:00.

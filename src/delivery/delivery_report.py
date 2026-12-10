@@ -129,7 +129,11 @@ function draw() {{
         context.beginPath();
         positions.forEach(([x, y], order) => order ? context.lineTo(x, y) : context.moveTo(x, y));
         context.stroke();
-        positions.slice(0, -1).forEach(([x, y], order) => {{
+        const [firstLon, firstLat] = route.stops[0];
+        const [lastLon, lastLat] = route.stops.at(-1);
+        const returnsToStart = firstLon === lastLon && firstLat === lastLat;
+        const markers = returnsToStart ? positions.slice(0, -1) : positions;
+        markers.forEach(([x, y], order) => {{
             context.beginPath();
             context.fillStyle = color;
             context.arc(x, y, 10, 0, 2 * Math.PI);

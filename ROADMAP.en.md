@@ -13,6 +13,12 @@ The steps are in implementation order. Facility location optimization (v0.3.0) f
 | 5 · v0.5.0 | Road network optimization | Left-side parking or servicing, U-turn restrictions, one-way streets, turn constraints, directed networks, network integration with VRP, and evaluation of Google Routes API, OSM, OSRM, and pgRouting |
 | 6 · v1.0.0 | Integrated SCM web system | Web UI, GIS, database administration, optimization, scenario management, KPI dashboard, AI agent integration, and decision support |
 
+## v0.4.0 development plan
+
+1. Add multi-depot routing with heterogeneous vehicles and verify endpoints and capacities.
+2. Add vehicle-specific shifts, costs and delivery constraints, and pickup-and-delivery constraints.
+3. Compare plans on synthetic scenarios and verify CLI, reporting, and persistence compatibility.
+
 ## v0.3.0 development plan
 
 1. Implement and verify site selection and demand allocation with P-median and capacitated facility location on synthetic data.

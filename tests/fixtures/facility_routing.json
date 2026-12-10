@@ -1,0 +1,24 @@
+{
+  "input_source": "independent",
+  "node_order": ["west", "east", "customer-a", "customer-b"],
+  "customers": {
+    "customer-a": {"service_time": 10, "tw_start": 510, "tw_end": 540},
+    "customer-b": {"service_time": 15, "tw_start": 570, "tw_end": 600}
+  },
+  "vehicles_by_facility": {
+    "west": [{"name": "west-vehicle", "capacity": 5}],
+    "east": [{"name": "east-vehicle", "capacity": 7}]
+  },
+  "distance_m": [
+    [0, 3600, 1800, 4800],
+    [3700, 0, 4100, 1600],
+    [1900, 4200, 0, 5100],
+    [4600, 1700, 5200, 0]
+  ],
+  "duration_s": [
+    [0, 420, 180, 540],
+    [420, 0, 480, 180],
+    [240, 480, 0, 600],
+    [540, 240, 600, 0]
+  ]
+}

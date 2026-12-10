@@ -119,6 +119,18 @@ python -m src.FacLoca.export_allocations tests/fixtures/facility_consolidation.j
 
 Load `facilities.geojson` (candidates and opening status), `customers.geojson` (customers and assigned sites), and `allocations.geojson` (straight allocation links) as vector layers. Lines represent demand allocation. For co-located facilities and customers, check the assigned site in the customer layer.
 
+### Hand facility allocations to delivery planning
+
+Convert single-echelon allocations into per-depot scenarios for the existing VRPTW solver. The [synthetic routing data](../tests/fixtures/facility_routing.json) includes service windows and durations, vehicles by facility, node order, and directed distance and travel-time matrices. This requires no external API or database connection.
+
+```bash
+python -m src.FacLoca.to_delivery tests/fixtures/facility_scenario.json tests/fixtures/facility_routing.json "$scm_output/delivery-inputs"
+python -m src.delivery.delivery_plan solve "$scm_output/delivery-inputs/depot-1.json" "$scm_output/west-plan"
+python -m src.delivery.delivery_plan solve "$scm_output/delivery-inputs/depot-2.json" "$scm_output/east-plan"
+```
+
+`manifest.json` maps facilities to scenario files. In the baseline, `depot-1.json` is west (customer A) and `depot-2.json` is east (customer B). Open each plan’s `report.html` to verify loads of 4/5 and 3/7 and that both windows are met. The combined distance is 7.0 km and driving time is 14 minutes. Consolidation produces one input for the east depot and one vehicle serves both customers.
+
 ## 5. Run the tests
 
 ```bash

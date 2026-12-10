@@ -119,6 +119,18 @@ python -m src.FacLoca.export_allocations tests/fixtures/facility_consolidation.j
 
 QGIS で `facilities.geojson`（候補と開設状態）、`customers.geojson`（顧客と割当先）、`allocations.geojson`（配分先との直線）をベクターレイヤーとして読み込みます。直線は需要配分の関係を示します。拠点と顧客が同じ座標の場合は顧客レイヤーで割当先を確認できます。
 
+### 拠点配置から配送計画に渡す
+
+単段階モデルの割り当てを、既存の VRPTW ソルバーが読める拠点別シナリオに変換します。[配送用の合成データ](../tests/fixtures/facility_routing.json)には、顧客の時間窓・作業時間、拠点ごとの車両、全地点の順序と有向距離・時間行列が含まれます。外部 API や DB 接続は不要です。
+
+```bash
+python -m src.FacLoca.to_delivery tests/fixtures/facility_scenario.json tests/fixtures/facility_routing.json "$scm_output/delivery-inputs"
+python -m src.delivery.delivery_plan solve "$scm_output/delivery-inputs/depot-1.json" "$scm_output/west-plan"
+python -m src.delivery.delivery_plan solve "$scm_output/delivery-inputs/depot-2.json" "$scm_output/east-plan"
+```
+
+`manifest.json` に拠点 ID と入力ファイルの対応が載ります。基準案では `depot-1.json` が西（顧客 A）、`depot-2.json` が東（顧客 B）です。各計画の `report.html` を開くと、積載量がそれぞれ4/5と3/7で、顧客の時間窓を満たすことを確認できます。合計は7.0 km、走行14分です。集約案では東だけの入力が生成され、両顧客を1台で配送します。
+
 ## 5. テストを実行する
 
 ```bash

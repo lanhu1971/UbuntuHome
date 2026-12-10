@@ -59,3 +59,8 @@
 ### Allocation export for QGIS
 
 - Exported single-echelon facilities, customers, and straight allocation links as WGS 84 GeoJSON. Verified all three layers, coordinate systems, feature counts, attributes, and project reopening for both scenarios in QGIS 3.34.4.
+
+### Delivery planning handoff
+
+- Exported one VRPTW input per active facility, carrying customer windows, vehicles, and an independent directed cost matrix. Verified the existing solver and HTML report for the two-site baseline and the one-site consolidation.
+- Both plans visited each of the two customers once within vehicle capacity and service windows. No live database or Google API was used.

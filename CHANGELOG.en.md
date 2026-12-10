@@ -11,6 +11,7 @@
 
 - Added a single-echelon comparison CLI for cost changes, site openings and closures, and customer reassignment.
 - Added WGS 84 GeoJSON export for candidate facilities, customers, and single-echelon allocations.
+- Added a handoff from single-echelon facility allocations to the existing per-depot VRPTW planner.
 
 ## v0.2.0 (2026-12-09)
 

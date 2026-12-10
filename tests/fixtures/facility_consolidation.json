@@ -1,11 +1,11 @@
 {
   "p": 1,
   "facilities": [
-    {"id": "east", "capacity": 7, "fixed_cost": 6}
+    {"id": "east", "lon": 135.52, "lat": 34.71, "capacity": 7, "fixed_cost": 6}
   ],
   "customers": [
-    {"id": "customer-a", "demand": 4},
-    {"id": "customer-b", "demand": 3}
+    {"id": "customer-a", "lon": 135.48, "lat": 34.72, "demand": 4},
+    {"id": "customer-b", "lon": 135.53, "lat": 34.72, "demand": 3}
   ],
   "unit_transport_cost": {
     "customer-a": {"east": 5},

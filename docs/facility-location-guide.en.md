@@ -108,6 +108,17 @@ python -m src.FacLoca.compare_scenarios tests/fixtures/facility_scenario.json te
 
 `cost_change` is **alternative minus baseline**. Total cost rises from 20 to 32, a change of **+12** (+16 transport and −4 fixed). Customer A’s four demand units move from west to east. `both_optimal: true` indicates that both solutions are proven optimal. If either scenario has no available solution, `comparison` is `null`.
 
+### Inspect demand allocation in QGIS
+
+Provide WGS 84 longitude `lon` and latitude `lat` for every candidate facility and customer. The synthetic fixtures include coordinates. Choose new output directories under an existing parent.
+
+```bash
+python -m src.FacLoca.export_allocations tests/fixtures/facility_scenario.json "$scm_output/baseline-gis"
+python -m src.FacLoca.export_allocations tests/fixtures/facility_consolidation.json "$scm_output/consolidation-gis"
+```
+
+Load `facilities.geojson` (candidates and opening status), `customers.geojson` (customers and assigned sites), and `allocations.geojson` (straight allocation links) as vector layers. Lines represent demand allocation. For co-located facilities and customers, check the assigned site in the customer layer.
+
 ## 5. Run the tests
 
 ```bash

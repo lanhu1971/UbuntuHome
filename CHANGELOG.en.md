@@ -10,6 +10,7 @@
 - Added an OR-Tools SCIP model for jointly opening factories and distribution centers and optimizing continuous two-echelon flows.
 
 - Added a single-echelon comparison CLI for cost changes, site openings and closures, and customer reassignment.
+- Added WGS 84 GeoJSON export for candidate facilities, customers, and single-echelon allocations.
 
 ## v0.2.0 (2026-12-09)
 

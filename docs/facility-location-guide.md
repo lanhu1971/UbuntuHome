@@ -108,6 +108,17 @@ python -m src.FacLoca.compare_scenarios tests/fixtures/facility_scenario.json te
 
 `cost_change` は **代替案 − 基準案** です。基準案は総費用20、集約案は32で、差は **+12**（輸送費 +16、固定費 −4）です。顧客 A の需要4が西から東に移ります。両案の最適性を確認した場合は `both_optimal: true`、どちらかに解が得られなかった場合は `comparison: null` になります。
 
+### QGIS で需要配分を確認する
+
+各候補拠点・顧客に WGS 84 の経度 `lon` と緯度 `lat` を設定します。合成シナリオには座標が含まれています。既存の親フォルダー内に、新しい出力先を指定します。
+
+```bash
+python -m src.FacLoca.export_allocations tests/fixtures/facility_scenario.json "$scm_output/baseline-gis"
+python -m src.FacLoca.export_allocations tests/fixtures/facility_consolidation.json "$scm_output/consolidation-gis"
+```
+
+QGIS で `facilities.geojson`（候補と開設状態）、`customers.geojson`（顧客と割当先）、`allocations.geojson`（配分先との直線）をベクターレイヤーとして読み込みます。直線は需要配分の関係を示します。拠点と顧客が同じ座標の場合は顧客レイヤーで割当先を確認できます。
+
 ## 5. テストを実行する
 
 ```bash

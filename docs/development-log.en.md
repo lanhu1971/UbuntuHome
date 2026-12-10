@@ -55,3 +55,7 @@
 
 - Added JSON comparison for two single-echelon scenarios with the same customer demand. The output includes cost differences, site openings and closures, and reassignments. In the synthetic case, consolidation at the east site increased total cost from 20 to 32 and moved four units of customer A’s demand from west to east.
 - Omit comparative deltas if one scenario yields no solution, and flag comparisons with unproven optimality.
+
+### Allocation export for QGIS
+
+- Exported single-echelon facilities, customers, and straight allocation links as WGS 84 GeoJSON. Verified all three layers, coordinate systems, feature counts, attributes, and project reopening for both scenarios in QGIS 3.34.4.

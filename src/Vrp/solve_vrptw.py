@@ -109,6 +109,18 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, de
         windows = {i: (nodes[i]["tw_start"], nodes[i]["tw_end"]) for i in depot_indices.values()}
 
     customer_indices = [i for i in range(n) if i not in windows]
+    vehicle_indices = {vehicle.get("id"): index for index, vehicle in enumerate(vehicles)}
+    endpoint_windows = []
+    for vehicle, start, end in zip(vehicles, starts, ends, strict=True):
+        shift_start, shift_end = vehicle.get("shift", (0, 1440))
+        endpoints = []
+        for depot in (start, end):
+            opens, closes = windows[depot]
+            lower, upper = max(opens, shift_start), min(closes, shift_end)
+            if lower > upper:
+                raise ValueError("Vehicle shift does not overlap its depot window")
+            endpoints.append((lower, upper))
+        endpoint_windows.append(endpoints)
 
     # Round each travel time up to a whole minute.
     travel = [
@@ -154,6 +166,10 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, de
             nodes[node_id]["tw_end"],
         )
 
+        if "allowed_vehicle_ids" in nodes[node_id]:
+            allowed = [vehicle_indices[vehicle_id] for vehicle_id in nodes[node_id]["allowed_vehicle_ids"]]
+            routing.VehicleVar(index).SetValues(allowed)
+
     if capture_schedule:
         for node_id in customer_indices:
             index = manager.NodeToIndex(node_id)
@@ -163,8 +179,9 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, de
         start = routing.Start(vehicle_id)
         end = routing.End(vehicle_id)
 
-        time_dim.CumulVar(start).SetRange(*windows[starts[vehicle_id]])
-        time_dim.CumulVar(end).SetRange(*windows[ends[vehicle_id]])
+        start_window, end_window = endpoint_windows[vehicle_id]
+        time_dim.CumulVar(start).SetRange(*start_window)
+        time_dim.CumulVar(end).SetRange(*end_window)
 
         routing.AddVariableMinimizedByFinalizer(
             time_dim.CumulVar(start)

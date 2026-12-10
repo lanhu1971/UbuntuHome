@@ -85,9 +85,26 @@ def validate_input(data):
     for node in nodes:
         if node["id"] in depots and (node["demand"] or node["service_time"]):
             raise ValueError("Depots must have zero demand and service time")
+    vehicle_ids = {vehicle["id"] for vehicle in vehicles}
+    for node in nodes:
+        if "allowed_vehicle_ids" not in node:
+            continue
+        allowed = node["allowed_vehicle_ids"]
+        if node["id"] in depots or not isinstance(allowed, list) or not allowed:
+            raise ValueError("allowed_vehicle_ids must be a nonempty array on a customer")
+        ids = {integer(value, "allowed_vehicle_ids", minimum=1) for value in allowed}
+        if len(ids) != len(allowed) or not ids.issubset(vehicle_ids):
+            raise ValueError("allowed_vehicle_ids must be distinct IDs from vehicles")
     endpoints = set()
     for vehicle in vehicles:
         integer(vehicle["capacity"], "capacity")
+        if "shift" in vehicle:
+            shift = vehicle["shift"]
+            if not isinstance(shift, list) or len(shift) != 2:
+                raise ValueError("Vehicle shift must contain a start and an end")
+            start, end = (integer(value, "shift") for value in shift)
+            if not start <= end <= 1440:
+                raise ValueError("Invalid vehicle shift")
         endpoints.add(integer(vehicle["start_depot_id"], "start_depot_id", minimum=1))
         endpoints.add(integer(vehicle["end_depot_id"], "end_depot_id", minimum=1))
     if endpoints != depots:

@@ -68,3 +68,5 @@
 ### v0.4.0 multi-depot routing
 
 - Added explicit multi-depot inputs. Verified two depots, different vehicle capacities and depot windows, different start/end depots, and repositioning a vehicle without customer assignments on synthetic data.
+
+- Added vehicle shifts intersected with depot windows and customer-specific vehicle eligibility. Verified rejection of unknown vehicle IDs and shifts that do not overlap the depot window.

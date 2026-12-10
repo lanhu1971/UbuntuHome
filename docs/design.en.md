@@ -124,3 +124,5 @@ All three synthetic scenarios returned `OPTIMAL`. The Excel reference's reported
 ## Multi-depot VRPTW (v0.4.0)
 
 Vehicles have fixed start and end depots and individual capacities. Customer visits respect their service windows, and route endpoints respect the corresponding depot operating windows. Every ID in `depot_ids` identifies a node with zero demand and service time and must be used as a vehicle endpoint. A vehicle with different start and end depots is repositioned even when no customer is assigned, and its driving time is included. Omitting `depot_ids` preserves the original single-depot model with depot ID 1 and a window of 08:00–17:00.
+
+For vehicle shift $[s_k,e_k]$, departure and return times must lie in the intersection of the shift and the corresponding depot window. If customer $i$ specifies a set of eligible vehicles $V_i$, the assigned vehicle must belong to $V_i$. Omitting these settings preserves the existing depot windows and capacity constraints.

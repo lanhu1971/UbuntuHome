@@ -216,7 +216,7 @@ Identical plan contents produce the same plan ID. The transactional save avoids 
 
 ## v0.4.0 multi-depot delivery planning (in development)
 
-Add `depot_ids` to the delivery input JSON to set departure and return depots and capacities per vehicle. Set each depot’s operating window in `nodes`.
+Add `depot_ids` to the delivery input JSON to set departure and return depots and capacities per vehicle. Set each depot’s operating window in `nodes`. Set an optional vehicle `shift: [start, end]` in minutes after midnight and an optional customer `allowed_vehicle_ids` list.
 
 ```bash
 scm_multi_dir=$(mktemp -d)

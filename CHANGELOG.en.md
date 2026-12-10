@@ -6,6 +6,8 @@
 
 - Added multiple depots, per-vehicle departure and return depots and capacities, and per-depot operating windows to delivery planning.
 
+- Added optional vehicle shifts and customer-specific vehicle eligibility.
+
 ## v0.3.0 (in development)
 
 - Added P-median and capacitated facility location solvers with site selection, single-source demand allocation, and a JSON breakdown of transport and fixed costs.

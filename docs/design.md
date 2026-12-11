@@ -142,3 +142,14 @@ $$
 配送計画の `--road-network` は、シナリオの `nodes` 順に `road_node_id` を読み、距離と時間の行列を生成して解に渡します。到達不能な区間は候補から除外して解きます。拠点間に経路がなくても、各車両が担当顧客を訪問して指定拠点へ帰着できれば計画を作成します。道路入力に `coordinates`（道路ノード ID → WGS 84 の `[経度, 緯度]`）を指定した場合は、距離・時間を算出した経路の座標列を計画に保持します。HTML と GeoJSON はその座標列を表示し、GeoJSON の `geometry_source` は `road_network` です。座標がない道路入力は引き続き訪問地点間の直線を使います。
 
 `stop_approaches` は到着地点を、進入を許可する直前ノードの集合に対応づけます。探索は禁止された方向の到着を配達完了として扱わず、許可方向の最短経路を選びます。通過は許され、通過時は道路とターンの制約が別途適用されます。同じ道路ノードを起終点にする区間は0のままです。駐停車可否や左側の判定は入力データを準備するときに行います。
+
+### 実道路データと経路エンジンの比較
+
+| 候補 | 進入方向・道路制約 | 表示・保存・運用 |
+| --- | --- | --- |
+| Google Routes API | `sideOfRoad` は道路側の希望、`heading` は到着時の進行方向を指定します。同一地点での併用には制限があります。 | マネージド API。結果の地図表示・保存には契約とポリシーが適用されるため、現在の独立データ用の保存経路には接続しません。[地点修飾](https://developers.google.com/maps/documentation/routes/location_modifiers) · [Routes API ポリシー](https://developers.google.com/maps/documentation/routes/policies) |
+| OpenStreetMap（OSM） | 道路網のデータ源。経路計算は別途行い、候補地点への進入方向や駐停車可否は現地データと照合します。 | ODbL の帰属表示と、派生データベースを配布する場合の条件を確認します。[OSM の著作権とライセンス](https://www.openstreetmap.org/copyright) |
+| OSRM | HTTP API の `approaches=curb` で道路側からの進入、`bearings` で方向候補を指定できます。適用されるターン制約は抽出プロファイルに依存します。 | Table で距離・時間、Route で GeoJSON を取得できます。自前運用では OSM データの抽出・更新が必要です。[OSRM API 5.24](https://project-osrm.org/docs/v5.24.0/api/) · [OSRM プロファイル](https://project-osrm.org/docs/v26.4.0/profiles) |
+| pgRouting | PostgreSQL の有向辺と制約表を使えます。到着方向まで厳密に管理する場合は、進入辺を含む状態へグラフを展開する方法も比較します。 | PostGIS の道路形状と結合して QGIS に表示できます。参照した3.8マニュアルでは `pgr_trsp` の該当シグネチャが Proposed で、最短性の注意事項もあるため、採用版と出力を確認します。[pgRouting 3.8 の TRSP](https://access.crunchydata.com/documentation/pgrouting/latest/pgr_trsp.html) |
+
+v0.5.0 の次の検証では、小規模な道路データを用意し、一方通行・禁止ターン・到達不能・指定した進入方向の4項目を、合成テストと同じ期待値で比較します。距離と時間を出した経路と地図に描く経路が一致するかも確認します。OSM を利用する場合は抽出日、区域、プロファイル、帰属表示を記録します。各サービスへの実リクエスト、実道路での違法進入・駐停車の検出精度、処理性能は未検証です。

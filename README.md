@@ -250,6 +250,8 @@ python -m src.delivery.delivery_plan solve tests/fixtures/road_delivery_scenario
 
 配送地点への進入方向を制限するには、道路 JSON に `stop_approaches: {"east": ["detour"]}` のように、到着地点と許可する直前の道路ノードを指定します。左側配送では、現地で使用可能と確認した進入方向をこの設定に入れます。
 
+[実道路データと経路エンジンの比較](docs/design.md#実道路データと経路エンジンの比較)を参照できます。
+
 ## v0.4.0 複数デポの配送計画（開発中）
 
 配送入力 JSON に `depot_ids` を記載すると、車両ごとに出発・帰着デポ、容量を指定できます。各デポの時間窓は `nodes` で指定します。 車両の `shift: [開始, 終了]` は午前0時からの分で指定し、顧客の `allowed_vehicle_ids` は担当可能な車両 ID の一覧です。どちらも省略できます。

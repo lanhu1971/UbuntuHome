@@ -88,3 +88,5 @@
 - Added permitted destination approaches. Verified that the synthetic scenario rejects the 250 m path from the wrong direction and uses a 600 m path with the permitted arrival in both the matrix and geometry.
 
 - Removed unreachable road arcs from the OR-Tools search. Verified that separate east/west depots serve local customers and that a single-depot case without a return path has no feasible solution.
+
+- Compared Google Routes API, OSM, OSRM, and pgRouting using published documentation for approach direction, mapping, and storage. No live services were called.

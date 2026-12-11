@@ -82,3 +82,5 @@
 - Verified directed edges, turn-restricted detours, U-turn bans, and unreachable paths on a synthetic graph. The outbound and return paths were 600 m and 60 seconds, and 400 m and 40 seconds, respectively. No external map data was used.
 
 - Connected the road matrix to the delivery CLI. The synthetic network with a prohibited turn produced a 1,000 m round trip and two driving minutes in the plan.
+
+- Exported shortest-path geometry to HTML and GeoJSON when road node coordinates are supplied. Verified that the synthetic outbound path includes the junction and detour nodes used to avoid the prohibited turn.

@@ -222,7 +222,7 @@ Generate directed road distance and driving-time matrices with prohibited turns 
 python -m src.road_network.matrix tests/fixtures/road_network.json
 ```
 
-Map delivery stops to their road nodes with `road_node_id` and pass `--road-network` to calculate delivery routes with the generated matrices. The synthetic round trip is 1,000 m. The report still connects stops with straight segments.
+Map delivery stops to their road nodes with `road_node_id` and pass `--road-network` to calculate delivery routes with the generated matrices. The synthetic round trip is 1,000 m. With road node coordinates, HTML and GeoJSON show the network path. Without coordinates, they show straight segments between stops.
 
 ```bash
 scm_road_dir=$(mktemp -d)

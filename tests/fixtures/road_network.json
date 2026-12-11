@@ -2,6 +2,12 @@
   "stop_nodes": ["west", "east"],
   "ban_u_turns": true,
   "forbidden_turns": [["west", "junction", "east"]],
+  "coordinates": {
+    "west": [135.49, 34.71],
+    "junction": [135.50, 34.71],
+    "detour": [135.51, 34.72],
+    "east": [135.52, 34.71]
+  },
   "edges": [
     {"from": "west", "to": "junction", "distance_m": 100, "duration_s": 10},
     {"from": "junction", "to": "east", "distance_m": 150, "duration_s": 15},

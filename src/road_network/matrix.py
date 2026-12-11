@@ -42,9 +42,10 @@ def network_from_input(data):
     return adjacency, forbidden, stops, ban_u_turns
 
 
-def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns):
+def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns, *, include_paths=False):
     # The incoming node is part of the search state because turns depend on it.
     distances = {(None, start): (0, 0)}
+    parents = {}
     queue = [(0, 0, "", start)]
     remaining = set(targets)
     found = {}
@@ -55,6 +56,13 @@ def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns):
             continue
         if current in remaining:
             found[current] = (duration, distance)
+            if include_paths:
+                path = [current]
+                state = (previous, current)
+                while state in parents:
+                    state = parents[state]
+                    path.append(state[1])
+                found[current] += (list(reversed(path)),)
             remaining.remove(current)
         for following, edge_distance, edge_duration in adjacency[current]:
             if (ban_u_turns and previous == following) or (previous, current, following) in forbidden:
@@ -63,17 +71,19 @@ def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns):
             cost = (duration + edge_duration, distance + edge_distance)
             if state not in distances or cost < distances[state]:
                 distances[state] = cost
+                if include_paths:
+                    parents[state] = (previous, current)
                 heappush(queue, (*cost, *state))
     return found
 
 
-def build_matrix(data):
+def build_matrix(data, *, include_paths=False):
     adjacency, forbidden, stops, ban_u_turns = network_from_input(data)
     results = {
-        start: shortest_paths(start, stops, adjacency, forbidden, ban_u_turns)
+        start: shortest_paths(start, stops, adjacency, forbidden, ban_u_turns, include_paths=include_paths)
         for start in dict.fromkeys(stops)
     }
-    return {
+    result = {
         "stop_nodes": stops,
         "distance_m": [[results[start].get(end, (None, None))[1] for end in stops] for start in stops],
         "duration_s": [[results[start].get(end, (None, None))[0] for end in stops] for start in stops],
@@ -82,6 +92,10 @@ def build_matrix(data):
             if end not in results[start]
         ],
     }
+
+    if include_paths:
+        result["paths"] = [[results[start].get(end, (None, None, None))[2] for end in stops] for start in stops]
+    return result
 
 
 def main():

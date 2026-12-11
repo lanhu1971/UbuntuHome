@@ -22,7 +22,13 @@ class RoadDeliveryTests(unittest.TestCase):
                 str(self.scenario), str(output), "--road-network", str(self.network),
             ], check=True, capture_output=True, text=True)
             plan = json.loads((output / "plan.json").read_text())
-            self.assertTrue((output / "report.html").is_file())
+            report = (output / "report.html").read_text()
+            geojson = json.loads((output / "routes.geojson").read_text())
+            self.assertIn("指定された道路ネットワーク", report)
+        outbound = geojson["features"][0]
+        self.assertEqual(outbound["properties"]["geometry_source"], "road_network")
+        self.assertEqual(outbound["geometry"]["coordinates"],
+                         [[135.49, 34.71], [135.50, 34.71], [135.51, 34.72], [135.52, 34.71]])
         route = plan["routes"][0]
         self.assertEqual([stop["node_id"] for stop in route["stops"]], [1, 2, 1])
         self.assertEqual((route["distance_m"], route["driving_min"]), (1000, 2))

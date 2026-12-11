@@ -8,6 +8,8 @@
 
 - Added `--road-network` to delivery planning to use road-constrained distances and driving times.
 
+- Added network path geometry to HTML and GeoJSON exports when road node coordinates are supplied.
+
 ## v0.4.0 (in development)
 
 - Added multiple depots, per-vehicle departure and return depots and capacities, and per-depot operating windows to delivery planning.

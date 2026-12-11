@@ -149,7 +149,7 @@ def route_vehicle_cost(route, vehicle):
     return {"fixed": fixed, "driving": driving, "total": fixed + driving}
 
 
-def build_plan(data):
+def build_plan(data, *, road_geometry=None):
     nodes, vehicles, distances, durations = validate_input(data)
     solver_vehicles = [vehicle | {"vehicle_name": vehicle["name"]} for vehicle in vehicles]
     minimize_cost = data.get("objective") == "vehicle_cost"
@@ -193,6 +193,11 @@ def build_plan(data):
             "load": route_load, "distance_m": distance_m,
             "driving_min": driving_min, "stops": stops,
         })
+        if road_geometry is not None:
+            routes[-1]["road_segments"] = [
+                road_geometry[origin][destination]
+                for (origin, _), (destination, _) in zip(schedule, schedule[1:])
+            ]
         if minimize_cost:
             routes[-1]["cost"] = route_vehicle_cost(routes[-1], vehicle)
     plan = {
@@ -239,15 +244,18 @@ def geojson_layers(plan):
     for route in plan["routes"]:
         attributes = {"vehicle_id": route["vehicle_id"], "vehicle": route["name"]}
         previous = None
-        for stop in route["stops"]:
+        for order, stop in enumerate(route["stops"]):
             coordinate = [stop["lon"], stop["lat"]]
             properties = {key: value for key, value in stop.items() if key not in ("lon", "lat")}
             points.append(feature("Point", coordinate, attributes | properties))
-            if previous is not None and previous != coordinate:
-                segments.append(feature("LineString", [previous, coordinate], attributes | {
-                    "from_sequence": stop["sequence"] - 1, "to_sequence": stop["sequence"],
-                    "geometry_source": "straight_segment",
-                }))
+            if previous is not None:
+                road_segments = route.get("road_segments")
+                points_on_leg = road_segments[order - 1] if road_segments is not None else [previous, coordinate]
+                if len(points_on_leg) > 1 and any(point != points_on_leg[0] for point in points_on_leg[1:]):
+                    segments.append(feature("LineString", points_on_leg, attributes | {
+                        "from_sequence": stop["sequence"] - 1, "to_sequence": stop["sequence"],
+                        "geometry_source": "road_network" if road_segments is not None else "straight_segment",
+                    }))
             previous = coordinate
     return ({"type": "FeatureCollection", "features": items} for items in (points, segments))
 
@@ -265,16 +273,41 @@ def export_plan(plan, destination):
         directory.rename(destination)
 
 
-def with_road_network(scenario, network):
+def road_geometry_from_paths(paths, coordinates):
+    points = {}
+    for row in paths:
+        for path in row:
+            for node_id in path:
+                if node_id in points:
+                    continue
+                point = coordinates.get(node_id)
+                if not isinstance(point, list) or len(point) != 2 or any(
+                    type(value) not in (int, float) or not math.isfinite(value) or abs(value) > limit
+                    for value, limit in zip(point, (180, 90), strict=True)
+                ):
+                    raise ValueError(f"Missing or invalid road coordinate for {node_id}")
+                points[node_id] = point
+    return [[[points[node_id] for node_id in path] for path in row] for row in paths]
+
+
+def with_road_network(scenario, network, *, include_geometry=False):
     stops = [node["road_node_id"] for node in scenario["nodes"]]
-    result = build_matrix(network | {"stop_nodes": stops})
+    coordinates = network.get("coordinates")
+    include_paths = include_geometry and coordinates is not None
+    if include_paths and not isinstance(coordinates, dict):
+        raise ValueError("Road coordinates must map node IDs to longitude and latitude")
+    result = build_matrix(network | {"stop_nodes": stops}, include_paths=include_paths)
     if result["unreachable_pairs"]:
         i, j = result["unreachable_pairs"][0]
         raise ValueError(
             f"Road network has {len(result['unreachable_pairs'])} unreachable pairs; "
             f"first: {stops[i]} -> {stops[j]}"
         )
-    return scenario | {"distance_m": result["distance_m"], "duration_s": result["duration_s"]}
+    scenario = scenario | {"distance_m": result["distance_m"], "duration_s": result["duration_s"]}
+    if include_geometry:
+        geometry = road_geometry_from_paths(result["paths"], coordinates) if include_paths else None
+        return scenario, geometry
+    return scenario
 
 
 def main():
@@ -295,10 +328,11 @@ def main():
     try:
         if args.command == "solve":
             scenario = json.loads(args.scenario.read_text(encoding="utf-8"))
+            geometry = None
             if args.road_network is not None:
                 network = json.loads(args.road_network.read_text(encoding="utf-8"))
-                scenario = with_road_network(scenario, network)
-            plan = build_plan(scenario)
+                scenario, geometry = with_road_network(scenario, network, include_geometry=True)
+            plan = build_plan(scenario, road_geometry=geometry)
             if engine is not None:
                 store_plan(engine, plan)
                 print(f"Saved plan {plan['plan_id']}")

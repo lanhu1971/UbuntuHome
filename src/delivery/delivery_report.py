@@ -54,6 +54,12 @@ def render_report(plan):
         {"id": route["vehicle_id"], "stops": [[stop["lon"], stop["lat"]] for stop in route["stops"]]}
         for route in routes
     ]
+    road_map = any("road_segments" in route for route in plan["routes"])
+    for entry, route in zip(geometry, plan["routes"], strict=True):
+        entry["path"] = [point for leg in route["road_segments"] for point in leg] if "road_segments" in route else entry["stops"]
+    map_description = (
+        "指定された道路ネットワークに沿う経路です。" if road_map else "WGS 84 の地点を訪問順に直線で結んだ略図です。"
+    )
     script_data = json.dumps(geometry, allow_nan=False).replace("<", r"\u003c")
     distance = sum(route["distance_m"] for route in routes) / 1000
     driving = sum(route["driving_min"] for route in routes)
@@ -88,7 +94,7 @@ small {{color:#526677}}
 <p>実行可能解 · 走行距離 {distance:.2f} km · 走行時間 {driving} 分{cost_summary}</p>
 <section>
 <h2>訪問順マップ</h2>
-<p>WGS 84 の地点を訪問順に直線で結んだ略図です。地点の数字は訪問順です。</p>
+<p>{map_description}地点の数字は訪問順です。</p>
 <label>車両 <select id="vehicle"><option value="">全車両</option></select></label>
 <canvas id="map" width="1000" height="420" aria-label="配送経路の略図">訪問順は下の時刻表でも確認できます。</canvas>
 </section>
@@ -109,7 +115,7 @@ const palette = ["#126b8f","#802971","#a64805","#16704e","#563da4"];
 const selection = document.querySelector("#vehicle");
 const canvas = document.querySelector("#map");
 const context = canvas.getContext("2d");
-const points = routes.flatMap(route => route.stops);
+const points = routes.flatMap(route => [...route.stops, ...route.path]);
 const bounds = points.reduce(([west, east, south, north], [lon, lat]) =>
     [Math.min(west, lon), Math.max(east, lon), Math.min(south, lat), Math.max(north, lat)],
     [Infinity, -Infinity, Infinity, -Infinity]);
@@ -130,7 +136,7 @@ function draw() {{
         context.lineWidth = 3;
         context.strokeStyle = color;
         context.beginPath();
-        positions.forEach(([x, y], order) => order ? context.lineTo(x, y) : context.moveTo(x, y));
+        route.path.map(project).forEach(([x, y], order) => order ? context.lineTo(x, y) : context.moveTo(x, y));
         context.stroke();
         const [firstLon, firstLat] = route.stops[0];
         const [lastLon, lastLat] = route.stops.at(-1);

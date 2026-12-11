@@ -240,6 +240,14 @@ python -m src.delivery.delivery_plan export PLAN_ID "$scm_report_dir/reloaded"
 python -m src.road_network.matrix tests/fixtures/road_network.json
 ```
 
+配送地点の `road_node_id` を道路ノードに対応づけ、`--road-network` を指定すると、その道路から作成した行列で配送を計算できます。合成例の往復距離は1,000 mです。図は訪問地点を直線で結んだ略図です。
+
+```bash
+scm_road_dir=$(mktemp -d)
+python -m src.delivery.delivery_plan solve tests/fixtures/road_delivery_scenario.json "$scm_road_dir/plan" \
+  --road-network tests/fixtures/road_network.json
+```
+
 ## v0.4.0 複数デポの配送計画（開発中）
 
 配送入力 JSON に `depot_ids` を記載すると、車両ごとに出発・帰着デポ、容量を指定できます。各デポの時間窓は `nodes` で指定します。 車両の `shift: [開始, 終了]` は午前0時からの分で指定し、顧客の `allowed_vehicle_ids` は担当可能な車両 ID の一覧です。どちらも省略できます。

@@ -222,6 +222,14 @@ Generate directed road distance and driving-time matrices with prohibited turns 
 python -m src.road_network.matrix tests/fixtures/road_network.json
 ```
 
+Map delivery stops to their road nodes with `road_node_id` and pass `--road-network` to calculate delivery routes with the generated matrices. The synthetic round trip is 1,000 m. The report still connects stops with straight segments.
+
+```bash
+scm_road_dir=$(mktemp -d)
+python -m src.delivery.delivery_plan solve tests/fixtures/road_delivery_scenario.json "$scm_road_dir/plan" \
+  --road-network tests/fixtures/road_network.json
+```
+
 ## v0.4.0 multi-depot delivery planning (in development)
 
 Add `depot_ids` to the delivery input JSON to set departure and return depots and capacities per vehicle. Set each depot’s operating window in `nodes`. Set an optional vehicle `shift: [start, end]` in minutes after midnight and an optional customer `allowed_vehicle_ids` list.

@@ -17,6 +17,7 @@ if __name__ == "__main__" and not __package__:
 
 from .delivery_report import render_report
 from ..integrations.google_matrix import get_engine
+from ..road_network.matrix import build_matrix
 from ..Vrp.solve_vrptw import DEPOT_CLOSE, DEPOT_OPEN, shipment_load_changes, solve_vrptw
 
 
@@ -264,12 +265,25 @@ def export_plan(plan, destination):
         directory.rename(destination)
 
 
+def with_road_network(scenario, network):
+    stops = [node["road_node_id"] for node in scenario["nodes"]]
+    result = build_matrix(network | {"stop_nodes": stops})
+    if result["unreachable_pairs"]:
+        i, j = result["unreachable_pairs"][0]
+        raise ValueError(
+            f"Road network has {len(result['unreachable_pairs'])} unreachable pairs; "
+            f"first: {stops[i]} -> {stops[j]}"
+        )
+    return scenario | {"distance_m": result["distance_m"], "duration_s": result["duration_s"]}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     solve = commands.add_parser("solve", help="Solve a scenario and create report files")
     solve.add_argument("scenario", type=Path)
     solve.add_argument("output", type=Path)
+    solve.add_argument("--road-network", type=Path, help="Build matrices from this directed road network")
     solve.add_argument("--save", action="store_true", help="Also save the result to PostgreSQL")
     export = commands.add_parser("export", help="Read a saved plan and create report files")
     export.add_argument("plan_id", type=UUID)
@@ -280,7 +294,11 @@ def main():
     engine = get_engine() if args.command == "export" or args.save else None
     try:
         if args.command == "solve":
-            plan = build_plan(json.loads(args.scenario.read_text(encoding="utf-8")))
+            scenario = json.loads(args.scenario.read_text(encoding="utf-8"))
+            if args.road_network is not None:
+                network = json.loads(args.road_network.read_text(encoding="utf-8"))
+                scenario = with_road_network(scenario, network)
+            plan = build_plan(scenario)
             if engine is not None:
                 store_plan(engine, plan)
                 print(f"Saved plan {plan['plan_id']}")

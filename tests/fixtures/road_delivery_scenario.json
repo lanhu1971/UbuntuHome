@@ -1,0 +1,10 @@
+{
+  "input_source": "independent",
+  "nodes": [
+    {"id": 1, "road_node_id": "west", "name": "West depot", "lon": 135.49, "lat": 34.71, "demand": 0, "service_time": 0, "tw_start": 480, "tw_end": 1020},
+    {"id": 2, "road_node_id": "east", "name": "East customer", "lon": 135.52, "lat": 34.71, "demand": 2, "service_time": 5, "tw_start": 480, "tw_end": 1020}
+  ],
+  "vehicles": [
+    {"id": 1, "name": "Demo vehicle", "capacity": 5, "start_depot_id": 1, "end_depot_id": 1}
+  ]
+}

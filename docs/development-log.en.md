@@ -80,3 +80,5 @@
 ### Start of v0.5.0 road network work
 
 - Verified directed edges, turn-restricted detours, U-turn bans, and unreachable paths on a synthetic graph. The outbound and return paths were 600 m and 60 seconds, and 400 m and 40 seconds, respectively. No external map data was used.
+
+- Connected the road matrix to the delivery CLI. The synthetic network with a prohibited turn produced a 1,000 m round trip and two driving minutes in the plan.

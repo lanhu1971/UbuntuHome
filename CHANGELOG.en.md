@@ -6,6 +6,8 @@
 
 - Added a directed road matrix CLI with one-way links, prohibited turns, and optional U-turn bans.
 
+- Added `--road-network` to delivery planning to use road-constrained distances and driving times.
+
 ## v0.4.0 (in development)
 
 - Added multiple depots, per-vehicle departure and return depots and capacities, and per-depot operating windows to delivery planning.

@@ -138,3 +138,5 @@ Plan comparison changes only the objective on the same input. Both plans are eva
 Each edge specifies `from`, `to`, `distance_m`, and `duration_s`. Add a reverse edge when reverse travel is allowed. Each `forbidden_turns` entry specifies the previous node, junction, and next node of a prohibited maneuver. `ban_u_turns` forbids returning immediately to the previous node.
 
 The shortest-path search tracks both current and incoming nodes. It minimizes driving time, then distance for equal times, and reports both from the same path. Each origin–destination pair is evaluated independently, so approach direction is not carried across a delivery stop. The CLI prints the matrix and exits with code 1 if any pair is unreachable.
+
+The delivery plan's `--road-network` reads `road_node_id` in scenario node order and passes the generated distance and time matrices to the solver. If any pair is unreachable, the planner reports the missing direction and stops. Partially disconnected matrices are not supported yet. Map output still shows straight lines between stops.

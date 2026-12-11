@@ -27,6 +27,29 @@ def distance_m(first, second):
     return max(1, round(12_742_000 * asin(sqrt(min(1, chord)))))
 
 
+def restriction_turn(properties, members, way_edges):
+    if "except" in properties or any(key.startswith("restriction:") for key in properties):
+        return None, "qualified_restriction"
+    if (set(members) != {"from", "via", "to"}
+            or any(len(members[role]) != 1 or members[role][0][0] != kind
+                   for role, kind in (("from", "way"), ("via", "node"), ("to", "way")))):
+        return None, "unsupported_members"
+    restriction = properties.get("restriction", "")
+    if not restriction.startswith(("no_", "only_")):
+        return None, "unsupported_value"
+    via = members["via"][0][1]
+    incoming = {a for a, b in way_edges.get(members["from"][0][1], ()) if b == via}
+    targets = {b for a, b in way_edges.get(members["to"][0][1], ()) if a == via}
+    candidates = {(a, b) for a in incoming for b in targets
+                  if restriction != "no_u_turn" or a == b}
+    if not candidates:
+        return None, "no_directed_match"
+    if len(candidates) > 1:
+        return None, "ambiguous_directed_match"
+    previous, target = candidates.pop()
+    return (previous, via, target), None
+
+
 def convert(root, stops):
     coordinates = {n.attrib["id"]: (float(n.attrib["lat"]), float(n.attrib["lon"]))
                    for n in root.findall("node")}
@@ -63,6 +86,7 @@ def convert(root, stops):
             outgoing[a].add(b)
 
     forbidden = set()
+    skipped = Counter()
     for relation in root.findall("relation"):
         properties = tags(relation)
         if properties.get("type") != "restriction":
@@ -70,24 +94,13 @@ def convert(root, stops):
         members = defaultdict(list)
         for member in relation.findall("member"):
             members[member.attrib["role"]].append((member.attrib["type"], member.attrib["ref"]))
-        restriction = properties.get("restriction", "")
-        if (set(members) != {"from", "via", "to"}
-                or any(len(members[role]) != 1 or members[role][0][0] != kind
-                       for role, kind in (("from", "way"), ("via", "node"), ("to", "way")))
-                or any(key.startswith("restriction:") or key == "except" for key in properties)
-                or not restriction.startswith(("no_", "only_"))):
+        turn, reason = restriction_turn(properties, members, way_edges)
+        if reason:
             stats["skipped_restrictions"] += 1
+            skipped[reason] += 1
             continue
-        via = members["via"][0][1]
-        incoming = {a for a, b in way_edges.get(members["from"][0][1], ()) if b == via}
-        targets = {b for a, b in way_edges.get(members["to"][0][1], ()) if a == via}
-        candidates = {(a, b) for a in incoming for b in targets
-                      if restriction != "no_u_turn" or a == b}
-        if len(candidates) != 1:
-            stats["skipped_restrictions"] += 1
-            continue
-        previous, target = candidates.pop()
-        blocked = {target} if restriction.startswith("no_") else outgoing[via] - {target}
+        previous, via, target = turn
+        blocked = {target} if properties["restriction"].startswith("no_") else outgoing[via] - {target}
         forbidden.update((previous, via, following) for following in blocked)
         stats["imported_restrictions"] += 1
 
@@ -100,6 +113,7 @@ def convert(root, stops):
         "stop_nodes": stops,
         "attribution": "© OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright)",
         "import_stats": dict(stats),
+        "skipped_restriction_reasons": dict(sorted(skipped.items())),
     }
 
 

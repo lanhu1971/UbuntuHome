@@ -227,6 +227,12 @@ Set `objective` to `vehicle_cost` and supply `fixed_cost` and `cost_per_driving_
 
 Add pairs such as `{"pickup_id": 2, "delivery_id": 3, "quantity": 4}` to `pickup_deliveries`. Set `demand` to zero at both endpoints. The plan JSON includes `load_after` for each stop.
 
+Compare driving-time and vehicle-cost objectives with the same vehicles, customers, and constraints. Both plans use the same cost rates for evaluation, and the JSON shows differences in distance, time, and cost.
+
+```bash
+python -m src.delivery.compare_plans tests/fixtures/delivery_objective_comparison.json
+```
+
 ## v0.3.0 facility location optimization (in development)
 
 [Step-by-step facility location guide for VS Code](docs/facility-location-guide.en.md)

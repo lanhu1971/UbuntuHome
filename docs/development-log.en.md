@@ -74,3 +74,5 @@
 - Added the optional vehicle cost objective. On the synthetic case, the lower-cost east vehicle was selected, the unused vehicle incurred no cost, and total cost was 139.
 
 - Added same-vehicle, precedence, and onboard capacity constraints for pickups and deliveries. The synthetic example picks up four units and returns to zero after delivery.
+
+- Verified a synthetic comparison: 2.2 km, 5 min, and cost 150 for the time-focused plan versus 6.1 km, 11 min, and cost 21 for the cost-focused plan.

@@ -245,6 +245,12 @@ python -m src.delivery.delivery_plan solve tests/fixtures/multi_depot_scenario.j
 
 集荷と配送を組み合わせるには、`pickup_deliveries` に `{"pickup_id": 2, "delivery_id": 3, "quantity": 4}` のようなペアを指定します。両地点の `demand` は 0 とします。計画 JSON の `load_after` で各地点の作業後の積載量を確認できます。
 
+同じ車両・顧客・制約で走行時間最小化と車両費用最小化を比較できます。両案の費用を同じ単価で集計し、距離・時間・費用の差分を JSON に出力します。
+
+```bash
+python -m src.delivery.compare_plans tests/fixtures/delivery_objective_comparison.json
+```
+
 ## v0.3.0 拠点配置最適化（開発中）
 
 [VS Code での拠点配置最適化の利用手順](docs/facility-location-guide.md)

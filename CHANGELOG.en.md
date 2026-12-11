@@ -12,6 +12,8 @@
 
 - Added paired pickup and delivery on the same vehicle with pickup precedence and load reporting.
 
+- Added a CLI to compare driving-time and vehicle-cost objectives on the same delivery scenario.
+
 ## v0.3.0 (in development)
 
 - Added P-median and capacitated facility location solvers with site selection, single-source demand allocation, and a JSON breakdown of transport and fixed costs.

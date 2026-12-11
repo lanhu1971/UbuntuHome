@@ -130,3 +130,5 @@ For vehicle shift $[s_k,e_k]$, departure and return times must lie in the inters
 With `objective: vehicle_cost`, minimize the sum of each vehicle’s fixed cost, charged when it serves at least one customer, and its per-minute rate times driving time, rounded up on each leg. Empty repositioning incurs only driving cost. Waiting and service do not incur driving cost. If the objective is omitted, minimize driving time as before.
 
 With `pickup_deliveries`, assign both endpoints of each pair to the same vehicle and visit the pickup first, including when service times are equal. Add the quantity at pickup and subtract it at delivery. Ordinary deliveries are loaded at departure, and vehicles finish empty. The onboard load at every stop is between zero and vehicle capacity. Each route’s `load` is its peak load, and each stop’s `load_after` is the onboard quantity after service.
+
+Plan comparison changes only the objective on the same input. Both plans are evaluated with the same fixed fees and driving rates. Deltas are cost-focused minus time-focused. The comparison uses feasible solutions found by the search.

@@ -142,6 +142,12 @@ def validate_input(data):
     return nodes, vehicles, distances, durations
 
 
+def route_vehicle_cost(route, vehicle):
+    fixed = vehicle["fixed_cost"] if len(route["stops"]) > 2 else 0
+    driving = route["driving_min"] * vehicle["cost_per_driving_minute"]
+    return {"fixed": fixed, "driving": driving, "total": fixed + driving}
+
+
 def build_plan(data):
     nodes, vehicles, distances, durations = validate_input(data)
     solver_vehicles = [vehicle | {"vehicle_name": vehicle["name"]} for vehicle in vehicles]
@@ -187,9 +193,7 @@ def build_plan(data):
             "driving_min": driving_min, "stops": stops,
         })
         if minimize_cost:
-            fixed = vehicle["fixed_cost"] if len(schedule) > 2 else 0
-            variable = driving_min * vehicle["cost_per_driving_minute"]
-            routes[-1]["cost"] = {"fixed": fixed, "driving": variable, "total": fixed + variable}
+            routes[-1]["cost"] = route_vehicle_cost(routes[-1], vehicle)
     plan = {
         "schema_version": 1, "input_source": data["input_source"],
         "solution_status": "feasible", "routes": routes,

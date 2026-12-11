@@ -90,3 +90,14 @@
 - Removed unreachable road arcs from the OR-Tools search. Verified that separate east/west depots serve local customers and that a single-depot case without a return path has no feasible solution.
 
 - Compared Google Routes API, OSM, OSRM, and pgRouting using published documentation for approach direction, mapping, and storage. No live services were called.
+
+- Imported OSM XML for a small area of Osaka (longitude 135.495–135.503, latitude 34.694–34.700). The graph had 882 nodes and 1,075 directed edges, including 823 edges with no reverse edge. The importer applied 12 of 40 turn relations and counted 28 skipped. In one case, applying the turn restriction replaced the direct two-edge path with a 40-edge detour. Adding an arrival direction produced a 42-edge path. Travel times assume 30 km/h and round each edge to whole seconds. Access conditions and vehicle-specific restrictions have partial coverage. On-site left-side stopping remains unverified. [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright)
+
+  To check the same turn-restricted segment from a saved XML extract, run:
+
+  ```bash
+  python -m src.road_network.osm_pilot /tmp/osaka.osm 13542324364 1666930354 > /tmp/osaka-network.json
+  python -m src.road_network.matrix /tmp/osaka-network.json
+  ```
+
+  In this extract, the outbound route is 844 m and 105 seconds. The matrix CLI returns exit code 1 because the return route is unreachable.

@@ -90,3 +90,14 @@
 - 到達不能な道路区間を OR-Tools の候補から除外した。東西の分離した配送圏でそれぞれのデポが顧客を担当し、帰着不能な単一デポの例は実行可能解なしになることを確認した。
 
 - Google Routes API・OSM・OSRM・pgRouting の進入方向、地図表示、データ保存を公式資料で比較した。実サービスへの接続は行っていない。
+
+- 大阪の小範囲（経度 135.495–135.503、緯度 34.694–34.700）の OSM XML を取り込んだ。882ノード、1,075有向辺、逆向きの辺がない823辺を確認した。転向規制40件のうち12件を取り込み、取り込み対象外の28件を集計した。経路例では禁止ターン設定により2辺の直行経路が40辺の迂回になり、到着方向を追加指定すると42辺の経路になった。走行時間は一律30 km/hの仮定と辺ごとの秒丸めによる。アクセス条件や車両別規制は一部のみ対応。現地での左側停車の可否は未確認。 [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright)
+
+  保存済み XML から同じ転向規制の対象区間を確認する例。
+
+  ```bash
+  python -m src.road_network.osm_pilot /tmp/osaka.osm 13542324364 1666930354 > /tmp/osaka-network.json
+  python -m src.road_network.matrix /tmp/osaka-network.json
+  ```
+
+  この抽出では往路844 m、105秒で、復路は到達不能のため行列 CLI は終了コード1を返す。

@@ -33,6 +33,15 @@ class RoadDeliveryTests(unittest.TestCase):
         self.assertEqual([stop["node_id"] for stop in route["stops"]], [1, 2, 1])
         self.assertEqual((route["distance_m"], route["driving_min"]), (1000, 2))
 
+    def test_delivery_matrices_and_geometry_share_allowed_terminal_approach(self):
+        network = json.loads(self.network.read_text())
+        network["forbidden_turns"] = []
+        network["stop_approaches"] = {"east": ["detour"]}
+        scenario = json.loads(self.scenario.read_text())
+        adjusted, geometry = with_road_network(scenario, network, include_geometry=True)
+        self.assertEqual(adjusted["distance_m"][0][1], 600)
+        self.assertEqual(geometry[0][1][-2], network["coordinates"]["detour"])
+
     def test_disconnected_network_reports_the_missing_direction(self):
         network = json.loads(self.network.read_text())
         network["edges"].pop()

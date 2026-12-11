@@ -84,3 +84,5 @@
 - Connected the road matrix to the delivery CLI. The synthetic network with a prohibited turn produced a 1,000 m round trip and two driving minutes in the plan.
 
 - Exported shortest-path geometry to HTML and GeoJSON when road node coordinates are supplied. Verified that the synthetic outbound path includes the junction and detour nodes used to avoid the prohibited turn.
+
+- Added permitted destination approaches. Verified that the synthetic scenario rejects the 250 m path from the wrong direction and uses a 600 m path with the permitted arrival in both the matrix and geometry.

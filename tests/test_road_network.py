@@ -35,3 +35,16 @@ class RoadNetworkTests(unittest.TestCase):
         self.assertEqual(build_matrix(self.scenario)["duration_s"][0][1], 60)
         self.scenario["ban_u_turns"] = False
         self.assertEqual(build_matrix(self.scenario)["duration_s"][0][1], 50)
+
+    def test_stop_approach_rejects_shorter_wrong_direction(self):
+        self.scenario["forbidden_turns"] = []
+        self.assertEqual(build_matrix(self.scenario)["distance_m"][0][1], 250)
+        self.scenario["stop_approaches"] = {"east": ["detour"]}
+        result = build_matrix(self.scenario, include_paths=True)
+        self.assertEqual(result["distance_m"], [[0, 600], [400, 0]])
+        self.assertEqual(result["paths"][0][1], ["west", "junction", "detour", "east"])
+
+    def test_stop_approach_requires_existing_incoming_edge(self):
+        self.scenario["stop_approaches"] = {"east": ["west"]}
+        with self.assertRaisesRegex(ValueError, "existing incoming edges"):
+            build_matrix(self.scenario)

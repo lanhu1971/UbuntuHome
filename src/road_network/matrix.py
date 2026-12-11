@@ -39,10 +39,20 @@ def network_from_input(data):
     ban_u_turns = data.get("ban_u_turns", False)
     if type(ban_u_turns) is not bool:
         raise ValueError("ban_u_turns must be a boolean")
-    return adjacency, forbidden, stops, ban_u_turns
+    approaches = data.get("stop_approaches", {})
+    if not isinstance(approaches, dict):
+        raise ValueError("stop_approaches must map stop nodes to incoming nodes")
+    for stop, incoming in approaches.items():
+        if stop not in nodes or not isinstance(incoming, list) or not incoming:
+            raise ValueError("Each restricted road node needs at least one permitted approach")
+        if any(not isinstance(origin, str) or (origin, stop) not in edges for origin in incoming):
+            raise ValueError(f"Permitted approaches for {stop} must reference existing incoming edges")
+    return adjacency, forbidden, stops, ban_u_turns, {
+        stop: set(incoming) for stop, incoming in approaches.items()
+    }
 
 
-def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns, *, include_paths=False):
+def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns, approaches, *, include_paths=False):
     # The incoming node is part of the search state because turns depend on it.
     distances = {(None, start): (0, 0)}
     parents = {}
@@ -54,7 +64,8 @@ def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns, *, include
         previous = previous_id or None
         if distances[(previous, current)] != (duration, distance):
             continue
-        if current in remaining:
+        valid_arrival = previous is None or current not in approaches or previous in approaches[current]
+        if current in remaining and valid_arrival:
             found[current] = (duration, distance)
             if include_paths:
                 path = [current]
@@ -78,9 +89,9 @@ def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns, *, include
 
 
 def build_matrix(data, *, include_paths=False):
-    adjacency, forbidden, stops, ban_u_turns = network_from_input(data)
+    adjacency, forbidden, stops, ban_u_turns, approaches = network_from_input(data)
     results = {
-        start: shortest_paths(start, stops, adjacency, forbidden, ban_u_turns, include_paths=include_paths)
+        start: shortest_paths(start, stops, adjacency, forbidden, ban_u_turns, approaches, include_paths=include_paths)
         for start in dict.fromkeys(stops)
     }
     result = {

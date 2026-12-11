@@ -230,6 +230,8 @@ python -m src.delivery.delivery_plan solve tests/fixtures/road_delivery_scenario
   --road-network tests/fixtures/road_network.json
 ```
 
+To restrict arrival direction, provide the destination and permitted predecessor road nodes, for example `stop_approaches: {"east": ["detour"]}`. For left-side delivery, use approach directions confirmed as usable at the site.
+
 ## v0.4.0 multi-depot delivery planning (in development)
 
 Add `depot_ids` to the delivery input JSON to set departure and return depots and capacities per vehicle. Set each depot’s operating window in `nodes`. Set an optional vehicle `shift: [start, end]` in minutes after midnight and an optional customer `allowed_vehicle_ids` list.

@@ -10,6 +10,8 @@
 
 - Added network path geometry to HTML and GeoJSON exports when road node coordinates are supplied.
 
+- Added `stop_approaches` to restrict the arrival direction at individual stops.
+
 ## v0.4.0 (in development)
 
 - Added multiple depots, per-vehicle departure and return depots and capacities, and per-depot operating windows to delivery planning.

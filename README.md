@@ -243,6 +243,8 @@ python -m src.delivery.delivery_plan solve tests/fixtures/multi_depot_scenario.j
 
 総車両費用を最小化するには、入力の `objective` を `vehicle_cost` にし、全車両に共通の最小通貨単位で `fixed_cost` と `cost_per_driving_minute` を設定します。費用内訳は計画 JSON、総費用は HTML レポートで確認できます。
 
+集荷と配送を組み合わせるには、`pickup_deliveries` に `{"pickup_id": 2, "delivery_id": 3, "quantity": 4}` のようなペアを指定します。両地点の `demand` は 0 とします。計画 JSON の `load_after` で各地点の作業後の積載量を確認できます。
+
 ## v0.3.0 拠点配置最適化（開発中）
 
 [VS Code での拠点配置最適化の利用手順](docs/facility-location-guide.md)

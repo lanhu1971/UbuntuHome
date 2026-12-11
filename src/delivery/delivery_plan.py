@@ -17,7 +17,7 @@ if __name__ == "__main__" and not __package__:
 
 from .delivery_report import render_report
 from ..integrations.google_matrix import get_engine
-from ..Vrp.solve_vrptw import DEPOT_CLOSE, DEPOT_OPEN, solve_vrptw
+from ..Vrp.solve_vrptw import DEPOT_CLOSE, DEPOT_OPEN, shipment_load_changes, solve_vrptw
 
 
 PLAN_NAMESPACE = UUID("5bd85efd-6db7-4fd7-951a-6cf9198eeb35")
@@ -85,6 +85,20 @@ def validate_input(data):
     for node in nodes:
         if node["id"] in depots and (node["demand"] or node["service_time"]):
             raise ValueError("Depots must have zero demand and service time")
+    pairs = data.get("pickup_deliveries", [])
+    if not isinstance(pairs, list):
+        raise ValueError("pickup_deliveries must be an array")
+    by_id = {node["id"]: node for node in nodes}
+    paired_ids = set()
+    for pair in pairs:
+        integer(pair["quantity"], "quantity", minimum=1)
+        for key in ("pickup_id", "delivery_id"):
+            endpoint = integer(pair[key], key, minimum=1)
+            if endpoint not in by_id or endpoint in depots or endpoint in paired_ids:
+                raise ValueError("Pickup and delivery endpoints must be distinct, unrepeated customer IDs")
+            if by_id[endpoint]["demand"]:
+                raise ValueError("Pickup and delivery endpoint demand must be zero; use pair quantity")
+            paired_ids.add(endpoint)
     vehicle_ids = {vehicle["id"] for vehicle in vehicles}
     for node in nodes:
         if "allowed_vehicle_ids" not in node:
@@ -132,16 +146,19 @@ def build_plan(data):
     nodes, vehicles, distances, durations = validate_input(data)
     solver_vehicles = [vehicle | {"vehicle_name": vehicle["name"]} for vehicle in vehicles]
     minimize_cost = data.get("objective") == "vehicle_cost"
+    pairs = data.get("pickup_deliveries", [])
     schedules = solve_vrptw(
         nodes, solver_vehicles, durations, capture_schedule=True, depot_ids=data.get("depot_ids"),
-        minimize_vehicle_cost=minimize_cost,
+        minimize_vehicle_cost=minimize_cost, pickup_deliveries=pairs,
     )
     if schedules is None:
         raise ValueError("No feasible VRPTW solution found")
 
     routes = []
+    changes = shipment_load_changes(nodes, pairs) if pairs else None
     for vehicle, schedule in zip(vehicles, schedules, strict=True):
         stops = []
+        route_load = onboard = sum(nodes[index]["demand"] for index, _ in schedule)
         distance_m = driving_min = 0
         for sequence, (index, start_min) in enumerate(schedule):
             node = nodes[index]
@@ -160,9 +177,13 @@ def build_plan(data):
                 "start_min": start_min, "end_min": start_min + node["service_time"],
                 "wait_min": start_min - arrival_min, "demand": node["demand"],
             })
+            if changes is not None:
+                onboard += changes[node["id"]]
+                route_load = max(route_load, onboard)
+                stops[-1]["load_after"] = onboard
         routes.append({
             "vehicle_id": vehicle["id"], "name": vehicle["name"], "capacity": vehicle["capacity"],
-            "load": sum(stop["demand"] for stop in stops), "distance_m": distance_m,
+            "load": route_load, "distance_m": distance_m,
             "driving_min": driving_min, "stops": stops,
         })
         if minimize_cost:
@@ -173,6 +194,8 @@ def build_plan(data):
         "schema_version": 1, "input_source": data["input_source"],
         "solution_status": "feasible", "routes": routes,
     }
+    if pairs:
+        plan["pickup_deliveries"] = pairs
     if minimize_cost:
         plan["objective"] = "vehicle_cost"
         plan["total_vehicle_cost"] = sum(route["cost"]["total"] for route in routes)

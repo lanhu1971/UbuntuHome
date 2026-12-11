@@ -225,6 +225,8 @@ python -m src.delivery.delivery_plan solve tests/fixtures/multi_depot_scenario.j
 
 Set `objective` to `vehicle_cost` and supply `fixed_cost` and `cost_per_driving_minute` for every vehicle in the same minor currency unit. The plan JSON includes cost breakdowns and the HTML report shows the total.
 
+Add pairs such as `{"pickup_id": 2, "delivery_id": 3, "quantity": 4}` to `pickup_deliveries`. Set `demand` to zero at both endpoints. The plan JSON includes `load_after` for each stop.
+
 ## v0.3.0 facility location optimization (in development)
 
 [Step-by-step facility location guide for VS Code](docs/facility-location-guide.en.md)

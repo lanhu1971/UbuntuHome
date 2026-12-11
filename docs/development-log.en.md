@@ -72,3 +72,5 @@
 - Added vehicle shifts intersected with depot windows and customer-specific vehicle eligibility. Verified rejection of unknown vehicle IDs and shifts that do not overlap the depot window.
 
 - Added the optional vehicle cost objective. On the synthetic case, the lower-cost east vehicle was selected, the unused vehicle incurred no cost, and total cost was 139.
+
+- Added same-vehicle, precedence, and onboard capacity constraints for pickups and deliveries. The synthetic example picks up four units and returns to zero after delivery.

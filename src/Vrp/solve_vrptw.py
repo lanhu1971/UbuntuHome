@@ -87,8 +87,16 @@ def prepare_nodes():
     return nodes
 
 
+def shipment_load_changes(nodes, pairs):
+    changes = {node["id"]: -node["demand"] for node in nodes}
+    for pair in pairs:
+        changes[pair["pickup_id"]] = pair["quantity"]
+        changes[pair["delivery_id"]] = -pair["quantity"]
+    return changes
+
+
 def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, depot_ids=None,
-                 minimize_vehicle_cost=False):
+                 minimize_vehicle_cost=False, pickup_deliveries=()):
     n = len(nodes)
     v = len(vehicles)
 
@@ -200,9 +208,12 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, de
             time_dim.CumulVar(end)
         )
 
+    load_changes = shipment_load_changes(nodes, pickup_deliveries) if pickup_deliveries else None
+
     def demand_callback(index):
         node_id = manager.IndexToNode(index)
-        return int(nodes[node_id]["demand"])
+        node = nodes[node_id]
+        return load_changes[node["id"]] if load_changes is not None else int(node["demand"])
 
     demand_id = routing.RegisterUnaryTransitCallback(
         demand_callback
@@ -212,9 +223,25 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, de
         demand_id,
         0,
         [int(vehicle["capacity"]) for vehicle in vehicles],
-        True,
+        not pickup_deliveries,
         "Capacity",
     )
+
+    if pickup_deliveries:
+        capacity_dim = routing.GetDimensionOrDie("Capacity")
+        for vehicle_id in range(v):
+            capacity_dim.CumulVar(routing.End(vehicle_id)).SetValue(0)
+
+        routing.AddConstantDimension(1, n + 1, True, "VisitOrder")
+        sequence = routing.GetDimensionOrDie("VisitOrder")
+        node_positions = {node["id"]: i for i, node in enumerate(nodes)}
+        solver = routing.solver()
+        for pair in pickup_deliveries:
+            pickup = manager.NodeToIndex(node_positions[pair["pickup_id"]])
+            delivery = manager.NodeToIndex(node_positions[pair["delivery_id"]])
+            routing.AddPickupAndDelivery(pickup, delivery)
+            solver.Add(routing.VehicleVar(pickup) == routing.VehicleVar(delivery))
+            solver.Add(sequence.CumulVar(pickup) < sequence.CumulVar(delivery))
 
     params = pywrapcp.DefaultRoutingSearchParameters()
     params.first_solution_strategy = (
@@ -269,7 +296,11 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, de
                 f"(service={node['service_time']} min)"
             )
 
-            route_load += int(node["demand"])
+            if load_changes is None:
+                route_load += int(node["demand"])
+            else:
+                onboard = solution.Value(capacity_dim.CumulVar(index))
+                route_load = max(route_load, onboard, onboard + load_changes[node["id"]])
             route_travel += travel[node_id][next_id]
             index = next_index
 

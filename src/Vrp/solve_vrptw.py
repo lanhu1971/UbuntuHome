@@ -96,7 +96,7 @@ def shipment_load_changes(nodes, pairs):
 
 
 def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, depot_ids=None,
-                 minimize_vehicle_cost=False, pickup_deliveries=()):
+                 minimize_vehicle_cost=False, pickup_deliveries=(), forbidden_arcs=()):
     n = len(nodes)
     v = len(vehicles)
 
@@ -139,6 +139,14 @@ def solve_vrptw(nodes, vehicles, duration_seconds, *, capture_schedule=False, de
 
     manager = pywrapcp.RoutingIndexManager(n, v, starts, ends)
     routing = pywrapcp.RoutingModel(manager)
+    if forbidden_arcs:
+        indexes_by_node = {}
+        for index in range(manager.GetNumberOfIndices()):
+            indexes_by_node.setdefault(manager.IndexToNode(index), []).append(index)
+        for origin, destination in forbidden_arcs:
+            for index in indexes_by_node[origin]:
+                if not routing.IsEnd(index):
+                    routing.NextVar(index).RemoveValues(indexes_by_node[destination])
 
     def travel_callback(from_index, to_index):
         i = manager.IndexToNode(from_index)

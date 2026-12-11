@@ -12,6 +12,8 @@
 
 - Added `stop_approaches` to restrict the arrival direction at individual stops.
 
+- Excluded unreachable road arcs so the delivery planner can solve independent, disconnected delivery regions.
+
 ## v0.4.0 (in development)
 
 - Added multiple depots, per-vehicle departure and return depots and capacities, and per-depot operating windows to delivery planning.

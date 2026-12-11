@@ -86,3 +86,5 @@
 - Exported shortest-path geometry to HTML and GeoJSON when road node coordinates are supplied. Verified that the synthetic outbound path includes the junction and detour nodes used to avoid the prohibited turn.
 
 - Added permitted destination approaches. Verified that the synthetic scenario rejects the 250 m path from the wrong direction and uses a 600 m path with the permitted arrival in both the matrix and geometry.
+
+- Removed unreachable road arcs from the OR-Tools search. Verified that separate east/west depots serve local customers and that a single-depot case without a return path has no feasible solution.

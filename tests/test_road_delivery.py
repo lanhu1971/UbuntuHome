@@ -5,7 +5,7 @@ import sys
 import tempfile
 import unittest
 
-from src.delivery.delivery_plan import with_road_network
+from src.delivery.delivery_plan import build_plan, with_road_network
 
 
 class RoadDeliveryTests(unittest.TestCase):
@@ -42,9 +42,32 @@ class RoadDeliveryTests(unittest.TestCase):
         self.assertEqual(adjusted["distance_m"][0][1], 600)
         self.assertEqual(geometry[0][1][-2], network["coordinates"]["detour"])
 
-    def test_disconnected_network_reports_the_missing_direction(self):
+    def test_disconnected_network_rejects_unreachable_return(self):
         network = json.loads(self.network.read_text())
         network["edges"].pop()
         scenario = json.loads(self.scenario.read_text())
-        with self.assertRaisesRegex(ValueError, "east -> west"):
-            with_road_network(scenario, network)
+        adjusted = with_road_network(scenario, network)
+        self.assertEqual(adjusted["forbidden_arcs"], [[1, 0]])
+        with self.assertRaisesRegex(ValueError, "No feasible"):
+            build_plan(adjusted)
+
+    def test_disconnected_depots_can_each_serve_their_local_customer(self):
+        scenario = json.loads(self.scenario.with_name("multi_depot_scenario.json").read_text())
+        names = ["west", "east", "west-customer", "east-customer"]
+        coordinates = {}
+        for node, name in zip(scenario["nodes"], names, strict=True):
+            node["road_node_id"] = name
+            coordinates[name] = [node["lon"], node["lat"]]
+        network = {"coordinates": coordinates, "edges": [
+            {"from": origin, "to": destination, "distance_m": 500, "duration_s": 60}
+            for origin, destination in [
+                ("west", "west-customer"), ("west-customer", "west"),
+                ("east", "east-customer"), ("east-customer", "east"),
+            ]
+        ]}
+        adjusted, geometry = with_road_network(scenario, network, include_geometry=True)
+        self.assertEqual(len(adjusted["forbidden_arcs"]), 8)
+        plan = build_plan(adjusted, road_geometry=geometry)
+        self.assertEqual([[s["node_id"] for s in r["stops"]] for r in plan["routes"]],
+                         [[10, 11, 10], [20, 21, 20]])
+        self.assertEqual([r["distance_m"] for r in plan["routes"]], [1000, 1000])

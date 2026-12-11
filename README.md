@@ -240,7 +240,7 @@ python -m src.delivery.delivery_plan export PLAN_ID "$scm_report_dir/reloaded"
 python -m src.road_network.matrix tests/fixtures/road_network.json
 ```
 
-配送地点の `road_node_id` を道路ノードに対応づけ、`--road-network` を指定すると、その道路から作成した行列で配送を計算できます。合成例の往復距離は1,000 mです。道路ノードの座標がある場合は、HTML と GeoJSON に道路に沿った経路を出力します。座標を省略すると従来どおり訪問地点を結ぶ直線を表示します。
+配送地点の `road_node_id` を道路ノードに対応づけ、`--road-network` を指定すると、その道路から作成した行列で配送を計算できます。合成例の往復距離は1,000 mです。到達不能な区間は配車候補から除外され、他の区間で配送計画が成立すれば計算を続けます。道路ノードの座標がある場合は、HTML と GeoJSON に道路に沿った経路を出力します。座標を省略すると従来どおり訪問地点を結ぶ直線を表示します。
 
 ```bash
 scm_road_dir=$(mktemp -d)

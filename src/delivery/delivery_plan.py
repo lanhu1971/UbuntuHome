@@ -130,6 +130,14 @@ def validate_input(data):
         endpoints.add(integer(vehicle["end_depot_id"], "end_depot_id", minimum=1))
     if endpoints != depots:
         raise ValueError("Vehicle endpoints must reference the declared depots and use each depot")
+    forbidden = data.get("forbidden_arcs", [])
+    if not isinstance(forbidden, list):
+        raise ValueError("forbidden_arcs must be an array of node index pairs")
+    for pair in forbidden:
+        if (not isinstance(pair, list) or len(pair) != 2
+                or any(type(i) is not int or not 0 <= i < len(nodes) for i in pair)
+                or pair[0] == pair[1]):
+            raise ValueError("Each forbidden arc must connect distinct zero-based node indices")
     distances = matrix(data, "distance_m", len(nodes))
     durations = matrix(data, "duration_s", len(nodes))
     if objective == "vehicle_cost":
@@ -157,6 +165,7 @@ def build_plan(data, *, road_geometry=None):
     schedules = solve_vrptw(
         nodes, solver_vehicles, durations, capture_schedule=True, depot_ids=data.get("depot_ids"),
         minimize_vehicle_cost=minimize_cost, pickup_deliveries=pairs,
+        forbidden_arcs=data.get("forbidden_arcs", ()),
     )
     if schedules is None:
         raise ValueError("No feasible VRPTW solution found")
@@ -277,7 +286,7 @@ def road_geometry_from_paths(paths, coordinates):
     points = {}
     for row in paths:
         for path in row:
-            for node_id in path:
+            for node_id in path or ():
                 if node_id in points:
                     continue
                 point = coordinates.get(node_id)
@@ -287,7 +296,8 @@ def road_geometry_from_paths(paths, coordinates):
                 ):
                     raise ValueError(f"Missing or invalid road coordinate for {node_id}")
                 points[node_id] = point
-    return [[[points[node_id] for node_id in path] for path in row] for row in paths]
+    return [[[points[node_id] for node_id in path] if path is not None else None for path in row]
+            for row in paths]
 
 
 def with_road_network(scenario, network, *, include_geometry=False):
@@ -297,13 +307,11 @@ def with_road_network(scenario, network, *, include_geometry=False):
     if include_paths and not isinstance(coordinates, dict):
         raise ValueError("Road coordinates must map node IDs to longitude and latitude")
     result = build_matrix(network | {"stop_nodes": stops}, include_paths=include_paths)
-    if result["unreachable_pairs"]:
-        i, j = result["unreachable_pairs"][0]
-        raise ValueError(
-            f"Road network has {len(result['unreachable_pairs'])} unreachable pairs; "
-            f"first: {stops[i]} -> {stops[j]}"
-        )
-    scenario = scenario | {"distance_m": result["distance_m"], "duration_s": result["duration_s"]}
+    scenario = scenario | {
+        key: [[0 if value is None else value for value in row] for row in result[key]]
+        for key in ("distance_m", "duration_s")
+    }
+    scenario["forbidden_arcs"] = scenario.get("forbidden_arcs", []) + result["unreachable_pairs"]
     if include_geometry:
         geometry = road_geometry_from_paths(result["paths"], coordinates) if include_paths else None
         return scenario, geometry

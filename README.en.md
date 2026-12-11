@@ -214,6 +214,14 @@ python -m src.delivery.delivery_plan export PLAN_ID "$scm_report_dir/reloaded"
 
 Identical plan contents produce the same plan ID. The transactional save avoids duplicate rows for that ID.
 
+## v0.5.0 road network (in development)
+
+Generate directed road distance and driving-time matrices with prohibited turns and optional U-turn bans. Matrix order follows `stop_nodes`. Unreachable entries are `null` and listed by zero-based row and column in `unreachable_pairs`.
+
+```bash
+python -m src.road_network.matrix tests/fixtures/road_network.json
+```
+
 ## v0.4.0 multi-depot delivery planning (in development)
 
 Add `depot_ids` to the delivery input JSON to set departure and return depots and capacities per vehicle. Set each depot’s operating window in `nodes`. Set an optional vehicle `shift: [start, end]` in minutes after midnight and an optional customer `allowed_vehicle_ids` list.

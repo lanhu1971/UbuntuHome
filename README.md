@@ -232,6 +232,14 @@ python -m src.delivery.delivery_plan export PLAN_ID "$scm_report_dir/reloaded"
 
 同じ内容の計画を保存すると同じ計画 ID になります。保存はトランザクション内で実行し、同じ ID の保存で行は重複しません。
 
+## v0.5.0 道路ネットワーク（開発中）
+
+合成の有向道路ネットワークから、禁止ターンと U ターン禁止を反映した距離・走行時間行列を生成します。入力の `stop_nodes` の順に行列を出力します。到達できない区間は `null` とし、`unreachable_pairs` に0始まりの行・列を出力します。
+
+```bash
+python -m src.road_network.matrix tests/fixtures/road_network.json
+```
+
 ## v0.4.0 複数デポの配送計画（開発中）
 
 配送入力 JSON に `depot_ids` を記載すると、車両ごとに出発・帰着デポ、容量を指定できます。各デポの時間窓は `nodes` で指定します。 車両の `shift: [開始, 終了]` は午前0時からの分で指定し、顧客の `allowed_vehicle_ids` は担当可能な車両 ID の一覧です。どちらも省略できます。

@@ -1,0 +1,101 @@
+"""Build distance and duration matrices from a directed network with turn restrictions."""
+
+import argparse
+from collections import defaultdict
+from heapq import heappop, heappush
+import json
+from pathlib import Path
+
+
+def network_from_input(data):
+    adjacency = defaultdict(list)
+    edges = set()
+    nodes = set()
+    for edge in data["edges"]:
+        origin, destination = edge["from"], edge["to"]
+        if any(not isinstance(node, str) or not node.strip() for node in (origin, destination)):
+            raise ValueError("Road node IDs must be nonempty strings")
+        if origin == destination or (origin, destination) in edges:
+            raise ValueError("Road edges must be unique and connect distinct nodes")
+        distance, duration = edge["distance_m"], edge["duration_s"]
+        if any(type(value) is not int or value < 1 for value in (distance, duration)):
+            raise ValueError("Road distance and duration must be positive integers")
+        edges.add((origin, destination))
+        nodes.update((origin, destination))
+        adjacency[origin].append((destination, distance, duration))
+
+    forbidden = set()
+    for turn in data.get("forbidden_turns", []):
+        if not isinstance(turn, list) or len(turn) != 3:
+            raise ValueError("Each forbidden turn must contain three consecutive node IDs")
+        previous, current, following = turn
+        if (previous, current) not in edges or (current, following) not in edges:
+            raise ValueError("A forbidden turn must reference two existing directed edges")
+        forbidden.add((previous, current, following))
+
+    stops = data["stop_nodes"]
+    if not isinstance(stops, list) or not stops or any(node not in nodes for node in stops):
+        raise ValueError("stop_nodes must be a nonempty list of road node IDs")
+    ban_u_turns = data.get("ban_u_turns", False)
+    if type(ban_u_turns) is not bool:
+        raise ValueError("ban_u_turns must be a boolean")
+    return adjacency, forbidden, stops, ban_u_turns
+
+
+def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns):
+    # The incoming node is part of the search state because turns depend on it.
+    distances = {(None, start): (0, 0)}
+    queue = [(0, 0, "", start)]
+    remaining = set(targets)
+    found = {}
+    while queue and remaining:
+        duration, distance, previous_id, current = heappop(queue)
+        previous = previous_id or None
+        if distances[(previous, current)] != (duration, distance):
+            continue
+        if current in remaining:
+            found[current] = (duration, distance)
+            remaining.remove(current)
+        for following, edge_distance, edge_duration in adjacency[current]:
+            if (ban_u_turns and previous == following) or (previous, current, following) in forbidden:
+                continue
+            state = (current, following)
+            cost = (duration + edge_duration, distance + edge_distance)
+            if state not in distances or cost < distances[state]:
+                distances[state] = cost
+                heappush(queue, (*cost, *state))
+    return found
+
+
+def build_matrix(data):
+    adjacency, forbidden, stops, ban_u_turns = network_from_input(data)
+    results = {
+        start: shortest_paths(start, stops, adjacency, forbidden, ban_u_turns)
+        for start in dict.fromkeys(stops)
+    }
+    return {
+        "stop_nodes": stops,
+        "distance_m": [[results[start].get(end, (None, None))[1] for end in stops] for start in stops],
+        "duration_s": [[results[start].get(end, (None, None))[0] for end in stops] for start in stops],
+        "unreachable_pairs": [
+            [i, j] for i, start in enumerate(stops) for j, end in enumerate(stops)
+            if end not in results[start]
+        ],
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("network", type=Path)
+    args = parser.parse_args()
+    try:
+        data = json.loads(args.network.read_text(encoding="utf-8"))
+        result = build_matrix(data)
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        parser.error(str(error))
+    print(json.dumps(result, ensure_ascii=False, indent=2))
+    return 1 if result["unreachable_pairs"] else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

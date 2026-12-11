@@ -132,3 +132,9 @@ With `objective: vehicle_cost`, minimize the sum of each vehicle’s fixed cost,
 With `pickup_deliveries`, assign both endpoints of each pair to the same vehicle and visit the pickup first, including when service times are equal. Add the quantity at pickup and subtract it at delivery. Ordinary deliveries are loaded at departure, and vehicles finish empty. The onboard load at every stop is between zero and vehicle capacity. Each route’s `load` is its peak load, and each stop’s `load_after` is the onboard quantity after service.
 
 Plan comparison changes only the objective on the same input. Both plans are evaluated with the same fixed fees and driving rates. Deltas are cost-focused minus time-focused. The comparison uses feasible solutions found by the search.
+
+## Directed road network (v0.5.0)
+
+Each edge specifies `from`, `to`, `distance_m`, and `duration_s`. Add a reverse edge when reverse travel is allowed. Each `forbidden_turns` entry specifies the previous node, junction, and next node of a prohibited maneuver. `ban_u_turns` forbids returning immediately to the previous node.
+
+The shortest-path search tracks both current and incoming nodes. It minimizes driving time, then distance for equal times, and reports both from the same path. Each origin–destination pair is evaluated independently, so approach direction is not carried across a delivery stop. The CLI prints the matrix and exits with code 1 if any pair is unreachable.

@@ -1,0 +1,12 @@
+{
+  "stop_nodes": ["west", "east"],
+  "ban_u_turns": true,
+  "forbidden_turns": [["west", "junction", "east"]],
+  "edges": [
+    {"from": "west", "to": "junction", "distance_m": 100, "duration_s": 10},
+    {"from": "junction", "to": "east", "distance_m": 150, "duration_s": 15},
+    {"from": "junction", "to": "detour", "distance_m": 200, "duration_s": 20},
+    {"from": "detour", "to": "east", "distance_m": 300, "duration_s": 30},
+    {"from": "east", "to": "west", "distance_m": 400, "duration_s": 40}
+  ]
+}

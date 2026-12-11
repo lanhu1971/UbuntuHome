@@ -2,6 +2,10 @@
 
 [日本語](CHANGELOG.md) · English
 
+## v0.5.0 (in development)
+
+- Added a directed road matrix CLI with one-way links, prohibited turns, and optional U-turn bans.
+
 ## v0.4.0 (in development)
 
 - Added multiple depots, per-vehicle departure and return depots and capacities, and per-depot operating windows to delivery planning.

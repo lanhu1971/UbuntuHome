@@ -76,3 +76,7 @@
 - Added same-vehicle, precedence, and onboard capacity constraints for pickups and deliveries. The synthetic example picks up four units and returns to zero after delivery.
 
 - Verified a synthetic comparison: 2.2 km, 5 min, and cost 150 for the time-focused plan versus 6.1 km, 11 min, and cost 21 for the cost-focused plan.
+
+### Start of v0.5.0 road network work
+
+- Verified directed edges, turn-restricted detours, U-turn bans, and unreachable paths on a synthetic graph. The outbound and return paths were 600 m and 60 seconds, and 400 m and 40 seconds, respectively. No external map data was used.

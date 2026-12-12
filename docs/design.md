@@ -141,9 +141,74 @@ $$
 
 配送計画の `--road-network` は、シナリオの `nodes` 順に `road_node_id` を読み、距離と時間の行列を生成して解に渡します。到達不能な区間は候補から除外して解きます。拠点間に経路がなくても、各車両が担当顧客を訪問して指定拠点へ帰着できれば計画を作成します。道路入力に `coordinates`（道路ノード ID → WGS 84 の `[経度, 緯度]`）を指定した場合は、距離・時間を算出した経路の座標列を計画に保持します。HTML と GeoJSON はその座標列を表示し、GeoJSON の `geometry_source` は `road_network` です。座標がない道路入力は引き続き訪問地点間の直線を使います。
 
-`stop_approaches` は到着地点を、進入を許可する直前ノードの集合に対応づけます。探索は禁止された方向の到着を配達完了として扱わず、許可方向の最短経路を選びます。通過は許され、通過時は道路とターンの制約が別途適用されます。同じ道路ノードを起終点にする区間は0のままです。
+### OSM 道路データの取込仕様
 
-道路網 JSON に任意の `"left_side_stops": {"s": [135.001, 34.0001]}` を追加すると、道路ノード s への到着時に配送先が進行方向の左にあることを要求します。配送先と道路ノードの `coordinates` はともに [経度, 緯度] です。例えば s が [135.001, 34] なら、真西からの進入を許し、真東からの進入を除外します。最終辺の方向ベクトルと s から配送先へのベクトルの外積が 1e-15 平方度を超える場合だけ許可します。手動指定がある場合は両条件を満たす必要があり、候補がなければ他地点から到達不能になります。局所的な平面近似のため、道路脇の配送先に対応するノードを指定してください。駐停車の可否や横断の必要性は別途確認してください。
+[取込処理](../src/road_network/osm_pilot.py) は小範囲のローカル [OSM XML](https://wiki.openstreetmap.org/wiki/OSM_XML) を読みます。以下は本システムが扱う [OSM 要素](https://wiki.openstreetmap.org/wiki/Elements) の範囲です。
+
+| 入力 | 道路網 JSON への変換 |
+| --- | --- |
+| `node` | `id` は文字列。辺に使う地点の `lon`, `lat` を `coordinates[id]` に WGS 84 の [経度, 緯度]（度）で格納します。 |
+| `way` | `nd ref` の隣接ペアごとに辺を作ります。同一 ID のペアや座標が欠けるペアは飛ばし、欠落区間をつなぎません。交差して見えても共有ノードがなければ接続しません。同じ有向ノード対は1辺にまとめます。 |
+| `highway` | 対象は `motorway`, `trunk`, `primary`, `secondary`, `tertiary`, `unclassified`, `residential`, `service`, `living_street`, `motorway_link`, `trunk_link`, `primary_link`, `secondary_link`, `tertiary_link`。 |
+| 通行条件 | `motorcar → motor_vehicle → vehicle → access` の順で最初に存在する値を採用し、未指定は `yes`。対象は `yes`, `designated`, `permissive` のみです。 |
+| [`oneway`](https://wiki.openstreetmap.org/wiki/Key:oneway) | `yes/1/true` は記載順、`-1` は逆順、`no/0/false` は双方向。省略時は `junction=roundabout` または `highway=motorway` なら記載順、それ以外は双方向です。未知の値は道路を除外し `unsupported_oneway_ways` に数えます。 |
+| 辺の重み | 半径 6,371,000 m の球面上でハーサイン式により距離 d（m）を求め、`distance_m = max(1, round(d))`、`duration_s = max(1, round(distance_m * 0.12))`。辺ごとに Python の丸めを適用します。一律 30 km/h の仮定で、信号待ちや実速度は含みません。 |
+
+`python -m src.road_network.osm_pilot area.osm A S > network.json` は指定順に道路ノード ID を `stop_nodes` に設定し、帰属表示を `attribution` に出力します。規制に関係する道路とノードも含めて抽出してください。`import_stats` の `imported_restrictions` と `skipped_restrictions` はリレーション件数です。理由別の `skipped_restriction_reasons` も確認してください。見送った規制は探索に反映されません。
+
+### 左側駐車のための到着方向判定
+
+[道路行列の計算](../src/road_network/matrix.py) が判定するのは**到着時に配送先が車両の左側にあるか**です。[OSM の路上駐車情報](https://wiki.openstreetmap.org/wiki/Street_parking)（`parking:left` 等）は取り込みません。駐停車の可否、車両の収容余地、横断の必要性は別途確認します。
+
+道路脇の配送先 P を `left_side_stops[S]` に指定します。S は手動で対応づけた道路ノード、A は進入元です。A と S は `coordinates` から読み、全点で x は経度、y は緯度です。候補の座標が欠ける場合は入力エラーです。
+
+```text
+A = (xA, yA)    S = (xS, yS)    P = (xP, yP)
+C = (xS - xA) * (yP - yS) - (yS - yA) * (xP - xS)
+left = C > 1e-15
+```
+
+1. S に入る有向辺 A→S を列挙し、`stop_approaches[S]` があればその進入元に限定します。
+2. 最終辺 A→S と S→P の外積 C（平方度）が閾値を超える辺だけを残します。右側、同一直線上、閾値以下の微小な正値は除外します。局所平面での左右判定で、道路からの距離や車線幅は評価しません。
+3. 不許可方向からの通過は認め、許可方向からの到着まで探索します。該当経路がなければ距離・時間は `null`、`unreachable_pairs` に起終点の添字（0始まり）を記録します。制約は顧客単位ではなく道路ノード単位で、同一ノード間は進入判定なしで0です。
+
+### U ターン禁止と転向規制
+
+[OSM の転向規制](https://wiki.openstreetmap.org/wiki/Relation:restriction) は `type=restriction` の `from`（進入道路）、`via`（経由点または経由道路列）、`to`（退出道路）から変換します。進入・退出は各1道路で、有向経路が一意に決まる場合に限ります。`except` や `restriction:*` 付き、未対応の構成、候補なし、複数候補は見送ります。
+
+| 条件 | 遷移 A→B→D の判定 |
+| --- | --- |
+| `ban_u_turns=true` | 全道路で D=A なら禁止します。既定は `false`。角度で判定しないため、別ノードに戻る折り返しはこの条件だけでは禁止できません。 |
+| `via` がノード B | 進入辺 A→B と退出辺 B→D を組み合わせます。`no_u_turn` で同じ道路なら D=A の候補だけを残し、別道路なら D≠A でも対象です。確定した禁止遷移を `forbidden_turns` に格納します。 |
+| `via` が道路列 | 記載順に各道路を端から端まで通行可能な向きでつなぎます。各経由道路内のノード重複は対象外です。`no_*` では進入から退出までの4点以上の列を `forbidden_sequences` に格納し、列全体が一致した場合だけ禁止します。 |
+| `only_*` | 進入以降の各分岐で同じ経路履歴に許された次ノードを合算し、それ以外を禁止します。禁止列が3点なら `forbidden_turns`、4点以上なら `forbidden_sequences` に変換します。 |
+
+探索は直前の辺に加え、禁止列の先頭と一致する最長の末尾履歴を保持します。次ノード追加時に即時反転禁止、禁止3点、禁止列のいずれかに該当すればその遷移を除外します。`ban_u_turns=false` でも個別規制は有効です。**配送区間ごとに履歴を初期化するため、配送先で停車して次の区間で引き返す動きは検出できません。**
+
+### 計算例と受入条件
+
+```json
+{
+  "edges": [
+    {"from": "E", "to": "S", "distance_m": 90, "duration_s": 11},
+    {"from": "S", "to": "W", "distance_m": 90, "duration_s": 11},
+    {"from": "W", "to": "S", "distance_m": 90, "duration_s": 11}
+  ],
+  "coordinates": {"W": [135, 34], "S": [135.001, 34], "E": [135.002, 34]},
+  "stop_nodes": ["E", "S"],
+  "left_side_stops": {"S": [135.001, 34.0001]},
+  "ban_u_turns": false
+}
+```
+
+配送先は S の北側です。W→S は C ≈ +10⁻⁷、E→S は C ≈ −10⁻⁷ です。次の各行は上記入力から独立に変更した E→S の結果です。
+
+| 変更 | 採用経路 | 距離・時間 |
+| --- | --- | --- |
+| `left_side_stops` を削除 | E→S | 90 m・11秒 |
+| 変更なし | E→S→W→S（最初の S は通過） | 270 m・33秒 |
+| `ban_u_turns=true` | S→W→S が禁止され到達不能 | `null`・`null` |
+| `forbidden_turns=[["S","W","S"]]` を追加 | 個別禁止により到達不能 | `null`・`null` |
 
 ### 実道路データと経路エンジンの比較
 

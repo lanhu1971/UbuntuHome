@@ -141,9 +141,74 @@ The shortest-path search tracks both current and incoming nodes. It minimizes dr
 
 The delivery plan's `--road-network` reads `road_node_id` in scenario node order and passes the generated distance and time matrices to the solver. The planner excludes unreachable arcs and can solve disconnected delivery regions when each vehicle can visit its customers and reach its designated end depot. With optional road input `coordinates` (road node ID to WGS 84 `[longitude, latitude]`), the plan retains the path used to compute distance and time. HTML and GeoJSON show that path, and GeoJSON labels its `geometry_source` as `road_network`. Inputs without coordinates continue to use straight lines between stops.
 
-`stop_approaches` maps destination nodes to permitted predecessor nodes. The search accepts service arrival only from those approaches and finds the shortest eligible path. Through travel is allowed subject to road and turn constraints. A leg with the same origin and destination node stays at zero.
+### OSM road import specification
 
-Add optional `"left_side_stops": {"s": [135.001, 34.0001]}` to the road network JSON to require the delivery point to lie left of travel on arrival at node s. Both delivery points and road node `coordinates` use [longitude, latitude]. For s at [135.001, 34], arrival from due west qualifies and arrival from due east does not. The cross product of the final edge vector and the vector from s to the delivery point must exceed 1e-15 square degrees. Manual approach limits also apply. An empty intersection makes the stop unreachable from other nodes. This local planar approximation assumes a node adjacent to the delivery point. Check parking eligibility and crossing requirements separately.
+The [importer](../src/road_network/osm_pilot.py) reads small local [OSM XML](https://wiki.openstreetmap.org/wiki/OSM_XML) extracts. It supports the following subset of [OSM elements](https://wiki.openstreetmap.org/wiki/Elements).
+
+| Input | Conversion to road network JSON |
+| --- | --- |
+| `node` | Keep string IDs. Store `lon` and `lat` for nodes used by edges in `coordinates[id]` as WGS 84 [longitude, latitude] in degrees. |
+| `way` | Create edges between consecutive `nd ref` entries. Skip pairs with identical IDs or missing coordinates without bridging gaps. Crossings connect only at shared nodes. Merge duplicate directed pairs. |
+| `highway` | Accept `motorway`, `trunk`, `primary`, `secondary`, `tertiary`, `unclassified`, `residential`, `service`, `living_street`, `motorway_link`, `trunk_link`, `primary_link`, `secondary_link`, `tertiary_link`. |
+| Access | Take the first present value in `motorcar → motor_vehicle → vehicle → access`, defaulting to `yes`. Accept only `yes`, `designated`, and `permissive`. |
+| [`oneway`](https://wiki.openstreetmap.org/wiki/Key:oneway) | Use listed order for `yes/1/true`, reverse for `-1`, and both for `no/0/false`. When omitted, use listed order for `junction=roundabout` or `highway=motorway`, otherwise both. Skip unknown values and count them in `unsupported_oneway_ways`. |
+| Edge weights | Compute haversine distance d in metres on a sphere of radius 6,371,000 m. Apply Python rounding per edge with `distance_m = max(1, round(d))` and `duration_s = max(1, round(distance_m * 0.12))`. This assumes 30 km/h throughout and ignores signals and actual speeds. |
+
+`python -m src.road_network.osm_pilot area.osm A S > network.json` sets `stop_nodes` in argument order using road node IDs and writes credit in `attribution`. Include all roads and nodes referenced by restrictions in the extract. The `import_stats` counters `imported_restrictions` and `skipped_restrictions` count relations. Review `skipped_restriction_reasons` because skipped restrictions do not affect routing.
+
+### Arrival direction for left-side parking
+
+The [matrix calculation](../src/road_network/matrix.py) checks **whether the delivery point is left of the vehicle on arrival**. It ignores [OSM street parking data](https://wiki.openstreetmap.org/wiki/Street_parking) such as `parking:left`. Check stopping and parking eligibility, available space and crossing requirements separately.
+
+Assign roadside delivery point P to `left_side_stops[S]` manually. S is the corresponding road node and A the predecessor. Read A and S from `coordinates`. For all points x is longitude and y latitude. Missing candidate coordinates cause an input error.
+
+```text
+A = (xA, yA)    S = (xS, yS)    P = (xP, yP)
+C = (xS - xA) * (yP - yS) - (yS - yA) * (xP - xS)
+left = C > 1e-15
+```
+
+1. Enumerate incoming edges A→S, limiting A to `stop_approaches[S]` when supplied.
+2. Keep only edges whose cross product C of A→S and S→P exceeds the threshold in square degrees. Reject right-side, collinear and small positive values at or below the threshold. This local planar test ignores road offset and lane width.
+3. Allow through travel from other directions and continue searching for an eligible arrival. If none exists, both metrics are `null` and `unreachable_pairs` lists the zero-based origin and destination indices. Restrictions apply per road node across customers. Same-node legs remain zero without an approach check.
+
+### U-turn bans and turn restrictions
+
+The importer reads [OSM turn restrictions](https://wiki.openstreetmap.org/wiki/Relation:restriction) from `type=restriction` relations with one `from` way, a `via` node or ordered ways, and one `to` way. It requires a unique directed match. It skips relations with `except` or `restriction:*`, unsupported members, no match or multiple matches.
+
+| Condition | Decision for A→B→D |
+| --- | --- |
+| `ban_u_turns=true` | Reject D=A throughout the network. The default is `false`. This node equality test uses no angles and alone cannot detect reversals reaching another node. |
+| Node B as `via` | Combine incoming A→B and outgoing B→D. For `no_u_turn` on the same way retain only D=A candidates. Distinct ways can match even when D≠A. Store prohibited triples in `forbidden_turns`. |
+| Ways as `via` | Traverse each way end to end in a permitted direction in relation order. Skip via ways with repeated nodes. For `no_*`, store the full entry-to-exit sequence of at least four nodes in `forbidden_sequences`. Only a complete match blocks travel. |
+| `only_*` | At every branch after entry, combine all permitted next nodes for the same history and prohibit the rest. Store triples in `forbidden_turns` and longer sequences in `forbidden_sequences`. |
+
+The search retains the incoming edge and the longest history suffix matching a prohibited sequence prefix. It rejects a new transition if the immediate reversal rule, a prohibited triple or a prohibited sequence matches. Explicit restrictions remain active with `ban_u_turns=false`. **History resets at every delivery leg, so a reversal across a service stop escapes detection.**
+
+### Worked example and acceptance criteria
+
+```json
+{
+  "edges": [
+    {"from": "E", "to": "S", "distance_m": 90, "duration_s": 11},
+    {"from": "S", "to": "W", "distance_m": 90, "duration_s": 11},
+    {"from": "W", "to": "S", "distance_m": 90, "duration_s": 11}
+  ],
+  "coordinates": {"W": [135, 34], "S": [135.001, 34], "E": [135.002, 34]},
+  "stop_nodes": ["E", "S"],
+  "left_side_stops": {"S": [135.001, 34.0001]},
+  "ban_u_turns": false
+}
+```
+
+The delivery point lies north of S. W→S gives C ≈ +10⁻⁷ and E→S gives C ≈ −10⁻⁷. Each row independently modifies the example for travel from E to S.
+
+| Change | Selected path | Distance and duration |
+| --- | --- | --- |
+| Remove `left_side_stops` | E→S | 90 m, 11 s |
+| None | E→S→W→S (first visit passes through S) | 270 m, 33 s |
+| Set `ban_u_turns=true` | Unreachable because S→W→S is blocked | `null`, `null` |
+| Add `forbidden_turns=[["S","W","S"]]` | Unreachable under the explicit ban | `null`, `null` |
 
 ### Real-world road data and routing engine comparison
 

@@ -90,3 +90,33 @@ class OsmPilotTests(unittest.TestCase):
         network = convert(root, ["1", "6"])
         self.assertEqual(network["forbidden_sequences"], [])
         self.assertEqual(network["skipped_restriction_reasons"], {"ambiguous_directed_match": 1})
+
+    def test_only_via_way_limits_each_exit_for_matching_approach(self):
+        root = ET.Element("osm")
+        for node in "12345678":
+            ET.SubElement(root, "node", id=node, lat="34", lon="135.00" + node)
+        for nodes in ("12", "234", "45", "26", "37", "48"):
+            way = ET.SubElement(root, "way", id=nodes)
+            for node in nodes:
+                ET.SubElement(way, "nd", ref=node)
+            ET.SubElement(way, "tag", k="highway", v="residential")
+            ET.SubElement(way, "tag", k="oneway", v="yes")
+        relation = ET.SubElement(root, "relation")
+        for role, ref in zip(("from", "via", "to"), ("12", "234", "45")):
+            ET.SubElement(relation, "member", type="way", role=role, ref=ref)
+        ET.SubElement(relation, "tag", k="type", v="restriction")
+        ET.SubElement(relation, "tag", k="restriction", v="only_straight_on")
+        network = convert(root, list("125678"))
+        self.assertEqual(network["forbidden_turns"], [list("126")])
+        self.assertEqual(network["forbidden_sequences"], [list("12348"), list("1237")])
+        paths = build_matrix(network, include_paths=True)["paths"]
+        self.assertEqual(paths[0][2:], [list("12345"), None, None, None])
+        self.assertEqual(paths[1][3:], [list("26"), list("237"), list("2348")])
+
+        # Another allowed exit must not cancel the first.
+        alternate = ET.fromstring(ET.tostring(relation))
+        alternate.find("member[@role='to']").set("ref", "48")
+        root.append(alternate)
+        network = convert(root, list("158"))
+        paths = build_matrix(network, include_paths=True)["paths"]
+        self.assertEqual(paths[0][1:], [list("12345"), list("12348")])

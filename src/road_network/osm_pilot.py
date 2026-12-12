@@ -57,7 +57,7 @@ def restriction_turn(properties, members, way_edges, way_nodes):
     if (set(members) == {"from", "via", "to"}
             and len(members["from"]) == len(members["to"]) == 1
             and all(kind == "way" for group in members.values() for kind, _ in group)):
-        if not properties.get("restriction", "").startswith("no_"):
+        if not properties.get("restriction", "").startswith(("no_", "only_")):
             return None, "unsupported_value"
         return via_way_sequence(members, way_edges, way_nodes)
     if (set(members) != {"from", "via", "to"}
@@ -119,6 +119,7 @@ def convert(root, stops):
 
     forbidden = set()
     sequences = set()
+    allowed = defaultdict(set)
     skipped = Counter()
     for relation in root.findall("relation"):
         properties = tags(relation)
@@ -133,12 +134,19 @@ def convert(root, stops):
             skipped[reason] += 1
             continue
         stats["imported_restrictions"] += 1
-        if len(turn) > 3:
+        if properties["restriction"].startswith("only_"):
+            # Preserve every permitted continuation shared by overlapping routes.
+            for index in range(2, len(turn)):
+                allowed[turn[:index]].add(turn[index])
+        elif len(turn) > 3:
             sequences.add(turn)
-            continue
-        previous, via, target = turn
-        blocked = {target} if properties["restriction"].startswith("no_") else outgoing[via] - {target}
-        forbidden.update((previous, via, following) for following in blocked)
+        else:
+            forbidden.add(turn)
+
+    for prefix, targets in allowed.items():
+        blocked = outgoing[prefix[-1]] - targets
+        restrictions = forbidden if len(prefix) == 2 else sequences
+        restrictions.update(prefix + (node,) for node in blocked)
 
     used_nodes = {node for edge in edges for node in edge}
     return {

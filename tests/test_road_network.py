@@ -6,6 +6,26 @@ from src.road_network.matrix import build_matrix
 
 
 class RoadNetworkTests(unittest.TestCase):
+    def test_left_side_arrival(self):
+        data = {
+            "edges": [{"from": a, "to": b, "distance_m": 1, "duration_s": 1}
+                      for a, b in ("es", "sw", "ws")],
+            "coordinates": {"w": [135, 34], "s": [135.001, 34], "e": [135.002, 34]},
+            "stop_nodes": ["e", "s"],
+            "left_side_stops": {"s": [135.001, 34.0001]},
+        }
+        paths = build_matrix(data, include_paths=True)["paths"]
+        self.assertEqual(paths[0][1], list("esws"))
+        data["stop_approaches"] = {"s": ["e"]}
+        self.assertIsNone(build_matrix(data)["duration_s"][0][1])
+        data["left_side_stops"]["s"] = [135.001, 33.9999]
+        self.assertEqual(build_matrix(data)["duration_s"][0][1], 1)
+        data["left_side_stops"]["s"] = [135.001, 34]
+        self.assertIsNone(build_matrix(data)["duration_s"][0][1])
+        del data["coordinates"]["e"]
+        with self.assertRaises(ValueError):
+            build_matrix(data)
+
     def test_forbidden_sequence_distinguishes_approaches(self):
         scenario = {
             "edges": [{"from": a, "to": b, "distance_m": 1, "duration_s": 1}

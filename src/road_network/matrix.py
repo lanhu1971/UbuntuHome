@@ -7,6 +7,41 @@ import json
 from pathlib import Path
 
 
+def road_point(point):
+    if (not isinstance(point, list) or len(point) != 2
+            or any(type(value) not in (int, float) for value in point)
+            or not (-180 <= point[0] <= 180 and -90 <= point[1] <= 90)):
+        raise ValueError("Expected [longitude, latitude] for left-side arrival")
+    return point
+
+
+def left_side_approaches(data, edges, nodes, approaches):
+    locations = data.get("left_side_stops", {})
+    if not isinstance(locations, dict):
+        raise ValueError("left_side_stops must map road nodes to delivery points")
+    if not locations:
+        return
+    coordinates = data.get("coordinates")
+    if not isinstance(coordinates, dict):
+        raise ValueError("Left-side arrivals require road coordinates")
+    incoming = defaultdict(set)
+    for origin, stop in edges:
+        if stop in locations:
+            incoming[stop].add(origin)
+    for stop, location in locations.items():
+        if stop not in nodes:
+            raise ValueError(f"Unknown left-side stop: {stop}")
+        x, y = road_point(coordinates.get(stop))
+        px, py = road_point(location)
+        permitted = set()
+        for origin in approaches.get(stop, incoming[stop]):
+            ox, oy = road_point(coordinates.get(origin))
+            # Positive cross product places the delivery point left of travel.
+            if (x - ox) * (py - y) - (y - oy) * (px - x) > 1e-15:
+                permitted.add(origin)
+        approaches[stop] = permitted
+
+
 def network_from_input(data):
     adjacency = defaultdict(list)
     edges = set()
@@ -57,9 +92,9 @@ def network_from_input(data):
             raise ValueError("Each restricted road node needs at least one permitted approach")
         if any(not isinstance(origin, str) or (origin, stop) not in edges for origin in incoming):
             raise ValueError(f"Permitted approaches for {stop} must reference existing incoming edges")
-    return adjacency, forbidden, stops, ban_u_turns, {
-        stop: set(incoming) for stop, incoming in approaches.items()
-    }, sequences
+    permitted = {stop: set(incoming) for stop, incoming in approaches.items()}
+    left_side_approaches(data, edges, nodes, permitted)
+    return adjacency, forbidden, stops, ban_u_turns, permitted, sequences
 
 
 def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns, approaches,

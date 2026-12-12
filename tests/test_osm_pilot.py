@@ -120,3 +120,25 @@ class OsmPilotTests(unittest.TestCase):
         network = convert(root, list("158"))
         paths = build_matrix(network, include_paths=True)["paths"]
         self.assertEqual(paths[0][1:], [list("12345"), list("12348")])
+
+    def test_u_turn_between_distinct_one_way_roads(self):
+        root = ET.fromstring("""
+        <osm>
+          <node id="1" lat="34" lon="135"/>
+          <node id="2" lat="34" lon="135.001"/>
+          <node id="3" lat="34.0001" lon="135"/>
+          <way id="a"><nd ref="1"/><nd ref="2"/>
+            <tag k="highway" v="primary"/><tag k="oneway" v="yes"/></way>
+          <way id="b"><nd ref="2"/><nd ref="3"/>
+            <tag k="highway" v="primary"/><tag k="oneway" v="yes"/></way>
+          <relation>
+            <member type="way" ref="a" role="from"/>
+            <member type="node" ref="2" role="via"/>
+            <member type="way" ref="b" role="to"/>
+            <tag k="type" v="restriction"/><tag k="restriction" v="no_u_turn"/>
+          </relation>
+        </osm>
+        """)
+        network = convert(root, ["1", "3"])
+        self.assertEqual(network["forbidden_turns"], [list("123")])
+        self.assertIsNone(build_matrix(network)["duration_s"][0][1])

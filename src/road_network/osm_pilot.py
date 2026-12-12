@@ -70,8 +70,9 @@ def restriction_turn(properties, members, way_edges, way_nodes):
     via = members["via"][0][1]
     incoming = {a for a, b in way_edges.get(members["from"][0][1], ()) if b == via}
     targets = {b for a, b in way_edges.get(members["to"][0][1], ()) if a == via}
+    same_way = members["from"] == members["to"]
     candidates = {(a, b) for a in incoming for b in targets
-                  if restriction != "no_u_turn" or a == b}
+                  if not same_way or restriction != "no_u_turn" or a == b}
     if not candidates:
         return None, "no_directed_match"
     if len(candidates) > 1:

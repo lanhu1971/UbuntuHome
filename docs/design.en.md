@@ -141,7 +141,9 @@ The shortest-path search tracks both current and incoming nodes. It minimizes dr
 
 The delivery plan's `--road-network` reads `road_node_id` in scenario node order and passes the generated distance and time matrices to the solver. The planner excludes unreachable arcs and can solve disconnected delivery regions when each vehicle can visit its customers and reach its designated end depot. With optional road input `coordinates` (road node ID to WGS 84 `[longitude, latitude]`), the plan retains the path used to compute distance and time. HTML and GeoJSON show that path, and GeoJSON labels its `geometry_source` as `road_network`. Inputs without coordinates continue to use straight lines between stops.
 
-`stop_approaches` maps destination nodes to permitted predecessor nodes. The search accepts service arrival only from those approaches and finds the shortest eligible path. Through travel is allowed subject to road and turn constraints. A leg with the same origin and destination node stays at zero. Determine legal parking and the left-side approach when preparing the input.
+`stop_approaches` maps destination nodes to permitted predecessor nodes. The search accepts service arrival only from those approaches and finds the shortest eligible path. Through travel is allowed subject to road and turn constraints. A leg with the same origin and destination node stays at zero.
+
+Add optional `"left_side_stops": {"s": [135.001, 34.0001]}` to the road network JSON to require the delivery point to lie left of travel on arrival at node s. Both delivery points and road node `coordinates` use [longitude, latitude]. For s at [135.001, 34], arrival from due west qualifies and arrival from due east does not. The cross product of the final edge vector and the vector from s to the delivery point must exceed 1e-15 square degrees. Manual approach limits also apply. An empty intersection makes the stop unreachable from other nodes. This local planar approximation assumes a node adjacent to the delivery point. Check parking eligibility and crossing requirements separately.
 
 ### Real-world road data and routing engine comparison
 

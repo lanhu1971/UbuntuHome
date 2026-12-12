@@ -36,30 +36,35 @@ Let $j$ index candidate facilities and $i$ index customers. The binary variables
 
 Let $I$ be the customers and $J$ be the candidate facilities. Both models use the following assignment constraints.
 
-$$
+```math
 \begin{aligned}
 \sum_{j\in J} x_{ij} &= 1 && \forall i\in I,\\
 x_{ij} &\le y_j && \forall i\in I,\ j\in J,\\
 x_{ij},y_j &\in \{0,1\} && \forall i\in I,\ j\in J.
 \end{aligned}
-$$
+```
 
 P-median fixes the number of open sites at $p$ and minimizes demand-weighted transport cost. This mode omits capacity and fixed opening costs.
 
-$$
+```math
 \min \sum_{i\in I}\sum_{j\in J} q_i c_{ij}x_{ij}
-\qquad \text{s.t.}\qquad \sum_{j\in J}y_j=p.
-$$
+```
+
+```math
+\text{s.t.}\quad \sum_{j\in J}y_j=p.
+```
 
 The capacitated model chooses the number of sites and minimizes transport plus fixed opening costs subject to site capacity.
 
-$$
+```math
 \min \left(
 \sum_{i\in I}\sum_{j\in J} q_i c_{ij}x_{ij}+\sum_{j\in J} f_j y_j
 \right)
-\qquad \text{s.t.}\qquad
-\sum_{i\in I}q_i x_{ij}\le Q_jy_j \quad \forall j\in J.
-$$
+```
+
+```math
+\text{s.t.}\quad \sum_{i\in I}q_i x_{ij}\le Q_jy_j \quad \forall j\in J.
+```
 
 These expressions correspond to the [CP-SAT implementation](../src/FacLoca/facility_location.py).
 
@@ -81,29 +86,33 @@ Let $I$ be the factories, $J$ the DCs, and $K$ the customers.
 ### Objective function
 
 ```math
-\min \left( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j + \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \right)
+\begin{aligned}
+\min & \Bigl( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j\\
+&{}+ \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \Bigr)
+\end{aligned}
 ```
 
 ### Constraints
 
-$$
+```math
 \begin{aligned}
 \sum_{j\in J} x_{ij} &\le A_i u_i && \forall i\in I,\\
 \sum_{j\in J} z_{jk} &= d_k && \forall k\in K,\\
 \sum_{i\in I} x_{ij} &= \sum_{k\in K} z_{jk} && \forall j\in J,\\
 \sum_{k\in K} z_{jk} &\le B_j v_j && \forall j\in J,\\
-u_i,v_j &\in \{0,1\}, \qquad x_{ij},z_{jk}\ge 0
+u_i,v_j &\in \{0,1\} && \forall i\in I,\ j\in J,\\
+x_{ij},z_{jk} &\ge 0
 && \forall i\in I,\ j\in J,\ k\in K.
 \end{aligned}
-$$
+```
 
-$$
+```math
 D=\sum_{k\in K} d_k,\qquad
 B_j=\begin{cases}
 \min(C_j,D) & \text{if } C_j \text{ is specified},\\
 D & \text{otherwise}.
 \end{cases}
-$$
+```
 
 The constraints enforce factory capacity, exact customer demand, DC flow conservation, and DC throughput linked to DC opening. $B_j$ is the effective DC capacity. Exact demand fulfillment bounds each DC's outbound flow by total demand $D$. Use the smaller of the specified capacity and $D$, or use $D$ when capacity is omitted. Multiple DCs can supply the same customer.
 
@@ -162,24 +171,21 @@ The [matrix calculation](../src/road_network/matrix.py) checks **whether the del
 
 Assign roadside delivery point P to `left_side_stops[S]` manually. S is the corresponding road node and A the predecessor. Read A and S from `coordinates`. For all points x is longitude and y latitude. Missing candidate coordinates cause an input error.
 
-```text
-              ● P (delivery point)
-              │
-A ● ────────→ ● S (road stop)
-    Travel
-```
+![Travel from A to S with P on the left](left-side-arrival.svg)
+
+**A** approach · **S** road stop · **P** delivery point
 
 When travelling from A to S, P lies to the left in this example. The cross product C of A→S and S→P determines the side in square degrees.
 
-$$
+```math
 C=(x_S-x_A)(y_P-y_S)-(y_S-y_A)(x_P-x_S)
-$$
+```
 
 | Condition | Position | Left-side arrival |
 | --- | --- | --- |
-| C > 10⁻¹⁵ | Left | Allowed |
-| C < 0 | Right | Prohibited |
-| 0 ≤ C ≤ 10⁻¹⁵ | Indeterminate because the points are collinear or the value is below or at the threshold | Prohibited |
+| `C > 10⁻¹⁵` | Left | Allowed |
+| `C < 0` | Right | Prohibited |
+| `0 ≤ C ≤ 10⁻¹⁵` | On the line or within tolerance | Prohibited |
 
 1. Enumerate incoming edges A→S, limiting A to `stop_approaches[S]` when supplied.
 2. Keep only approaches that pass the table’s left-side test. This local planar approximation ignores road offset and lane width.

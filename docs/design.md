@@ -36,30 +36,35 @@
 
 顧客集合を $I$、候補拠点集合を $J$ とします。共通の割り当て制約は次のとおりです。
 
-$$
+```math
 \begin{aligned}
 \sum_{j\in J} x_{ij} &= 1 && \forall i\in I,\\
 x_{ij} &\le y_j && \forall i\in I,\ j\in J,\\
 x_{ij},y_j &\in \{0,1\} && \forall i\in I,\ j\in J.
 \end{aligned}
-$$
+```
 
 P-Median は開設数を $p$ に固定し、需要で重み付けした輸送費を最小化します。このモードでは容量と開設固定費は使いません。
 
-$$
+```math
 \min \sum_{i\in I}\sum_{j\in J} q_i c_{ij}x_{ij}
-\qquad \text{s.t.}\qquad \sum_{j\in J}y_j=p.
-$$
+```
+
+```math
+\text{s.t.}\quad \sum_{j\in J}y_j=p.
+```
 
 容量制約付きモデルは開設数を決定し、容量制約のもとで輸送費と開設固定費の合計を最小化します。
 
-$$
+```math
 \min \left(
 \sum_{i\in I}\sum_{j\in J} q_i c_{ij}x_{ij}+\sum_{j\in J} f_j y_j
 \right)
-\qquad \text{s.t.}\qquad
-\sum_{i\in I}q_i x_{ij}\le Q_jy_j \quad \forall j\in J.
-$$
+```
+
+```math
+\text{s.t.}\quad \sum_{i\in I}q_i x_{ij}\le Q_jy_j \quad \forall j\in J.
+```
 
 これらの式は [CP-SAT 実装](../src/FacLoca/facility_location.py) に対応します。
 
@@ -81,29 +86,33 @@ $$
 ### 目的関数
 
 ```math
-\min \left( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j + \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \right)
+\begin{aligned}
+\min & \Bigl( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j\\
+&{}+ \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \Bigr)
+\end{aligned}
 ```
 
 ### 制約条件
 
-$$
+```math
 \begin{aligned}
 \sum_{j\in J} x_{ij} &\le A_i u_i && \forall i\in I,\\
 \sum_{j\in J} z_{jk} &= d_k && \forall k\in K,\\
 \sum_{i\in I} x_{ij} &= \sum_{k\in K} z_{jk} && \forall j\in J,\\
 \sum_{k\in K} z_{jk} &\le B_j v_j && \forall j\in J,\\
-u_i,v_j &\in \{0,1\}, \qquad x_{ij},z_{jk}\ge 0
+u_i,v_j &\in \{0,1\} && \forall i\in I,\ j\in J,\\
+x_{ij},z_{jk} &\ge 0
 && \forall i\in I,\ j\in J,\ k\in K.
 \end{aligned}
-$$
+```
 
-$$
+```math
 D=\sum_{k\in K} d_k,\qquad
 B_j=\begin{cases}
 \min(C_j,D) & \text{if } C_j \text{ is specified},\\
 D & \text{otherwise}.
 \end{cases}
-$$
+```
 
 制約式は順に、工場容量、顧客需要の充足、DC の入出荷一致、DC 容量と開閉の連動を表します。$B_j$ は有効な DC 容量です。全顧客の需要をちょうど満たすため、各 DC の出荷は総需要 $D$ を超えません。容量が指定された場合は小さい方を使い、未指定の場合は $D$ を使います。顧客需要は複数の DC から分割して満たせます。
 
@@ -162,24 +171,21 @@ $$
 
 道路脇の配送先 P を `left_side_stops[S]` に指定します。S は手動で対応づけた道路ノード、A は進入元です。A と S は `coordinates` から読み、全点で x は経度、y は緯度です。候補の座標が欠ける場合は入力エラーです。
 
-```text
-              ● P（配送先）
-              │
-A ● ────────→ ● S（道路上の停車地点）
-    進行方向
-```
+![A から S へ進むと配送先 P が左側にある道路図](left-side-arrival.svg)
+
+**A** 進入元　**S** 道路上の停車地点　**P** 配送先
 
 A から S に向かうとき、図の P は進行方向の左側です。最終辺 A→S と S→P の外積 C（平方度）で左右を判定します。
 
-$$
+```math
 C=(x_S-x_A)(y_P-y_S)-(y_S-y_A)(x_P-x_S)
-$$
+```
 
 | 判定条件 | 位置 | 左側到着の判定 |
 | --- | --- | --- |
-| C > 10⁻¹⁵ | 左側 | 到着許可 |
-| C < 0 | 右側 | 到着禁止 |
-| 0 ≤ C ≤ 10⁻¹⁵ | 同一直線上または閾値以下のため左右を確定しない | 到着禁止 |
+| `C > 10⁻¹⁵` | 左側 | 到着許可 |
+| `C < 0` | 右側 | 到着禁止 |
+| `0 ≤ C ≤ 10⁻¹⁵` | 直線上または閾値以内 | 到着禁止 |
 
 1. S に入る有向辺 A→S を列挙し、`stop_approaches[S]` があればその進入元に限定します。
 2. 上表で到着許可となる進入辺だけを残します。局所平面での左右判定で、道路からの距離や車線幅は評価しません。

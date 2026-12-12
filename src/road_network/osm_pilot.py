@@ -27,9 +27,39 @@ def distance_m(first, second):
     return max(1, round(12_742_000 * asin(sqrt(min(1, chord)))))
 
 
-def restriction_turn(properties, members, way_edges):
+def via_way_sequence(members, way_edges, way_nodes):
+    """Match whole via ways in relation order, in either legal direction."""
+    incoming = way_edges.get(members["from"][0][1], ())
+    paths = set(incoming)
+    for _, ref in members["via"]:
+        nodes = way_nodes.get(ref, ())
+        edges = way_edges.get(ref, ())
+        if len(nodes) < 2 or len(set(nodes)) != len(nodes):
+            return None, "unsupported_via_geometry"
+        paths = {
+            path + route[1:]
+            for route in (nodes, nodes[::-1])
+            if all(edge in edges for edge in zip(route, route[1:]))
+            for path in paths if path[-1] == route[0]
+        }
+    exits = way_edges.get(members["to"][0][1], ())
+    matches = {path + (b,) for path in paths for a, b in exits if path[-1] == a}
+    if not matches:
+        return None, "no_directed_match"
+    if len(matches) > 1:
+        return None, "ambiguous_directed_match"
+    return matches.pop(), None
+
+
+def restriction_turn(properties, members, way_edges, way_nodes):
     if "except" in properties or any(key.startswith("restriction:") for key in properties):
         return None, "qualified_restriction"
+    if (set(members) == {"from", "via", "to"}
+            and len(members["from"]) == len(members["to"]) == 1
+            and all(kind == "way" for group in members.values() for kind, _ in group)):
+        if not properties.get("restriction", "").startswith("no_"):
+            return None, "unsupported_value"
+        return via_way_sequence(members, way_edges, way_nodes)
     if (set(members) != {"from", "via", "to"}
             or any(len(members[role]) != 1 or members[role][0][0] != kind
                    for role, kind in (("from", "way"), ("via", "node"), ("to", "way")))):
@@ -54,6 +84,7 @@ def convert(root, stops):
     coordinates = {n.attrib["id"]: (float(n.attrib["lat"]), float(n.attrib["lon"]))
                    for n in root.findall("node")}
     way_edges = {}
+    way_nodes = {}
     edges = {}
     outgoing = defaultdict(set)
     stats = Counter()
@@ -70,6 +101,7 @@ def convert(root, stops):
             stats["unsupported_oneway_ways"] += 1
             continue
         nodes = [node.attrib["ref"] for node in way.findall("nd")]
+        way_nodes[way.attrib["id"]] = tuple(nodes)
         directed = set()
         for a, b in zip(nodes, nodes[1:]):
             if a == b or a not in coordinates or b not in coordinates:
@@ -86,6 +118,7 @@ def convert(root, stops):
             outgoing[a].add(b)
 
     forbidden = set()
+    sequences = set()
     skipped = Counter()
     for relation in root.findall("relation"):
         properties = tags(relation)
@@ -94,15 +127,18 @@ def convert(root, stops):
         members = defaultdict(list)
         for member in relation.findall("member"):
             members[member.attrib["role"]].append((member.attrib["type"], member.attrib["ref"]))
-        turn, reason = restriction_turn(properties, members, way_edges)
+        turn, reason = restriction_turn(properties, members, way_edges, way_nodes)
         if reason:
             stats["skipped_restrictions"] += 1
             skipped[reason] += 1
             continue
+        stats["imported_restrictions"] += 1
+        if len(turn) > 3:
+            sequences.add(turn)
+            continue
         previous, via, target = turn
         blocked = {target} if properties["restriction"].startswith("no_") else outgoing[via] - {target}
         forbidden.update((previous, via, following) for following in blocked)
-        stats["imported_restrictions"] += 1
 
     used_nodes = {node for edge in edges for node in edge}
     return {
@@ -110,6 +146,7 @@ def convert(root, stops):
         "coordinates": {node: [coordinates[node][1], coordinates[node][0]]
                         for node in sorted(used_nodes)},
         "forbidden_turns": [list(turn) for turn in sorted(forbidden)],
+        "forbidden_sequences": [list(path) for path in sorted(sequences)],
         "stop_nodes": stops,
         "attribution": "© OpenStreetMap contributors, ODbL (https://www.openstreetmap.org/copyright)",
         "import_stats": dict(stats),

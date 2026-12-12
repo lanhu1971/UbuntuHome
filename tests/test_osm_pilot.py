@@ -45,9 +45,48 @@ class OsmPilotTests(unittest.TestCase):
         self.assertEqual(network["forbidden_turns"], [["1", "2", "3"]])
         self.assertEqual(network["import_stats"]["skipped_restrictions"], 2)
         self.assertEqual(network["skipped_restriction_reasons"], {
-            "no_directed_match": 1, "unsupported_members": 1,
+            "no_directed_match": 2,
         })
         paths = build_matrix(network, include_paths=True)["paths"]
         self.assertEqual(paths[0][1], ["1", "2"])
         self.assertIsNone(paths[1][0])
         self.assertIsNone(paths[0][2])
+
+    def test_ordered_via_ways(self):
+        root = ET.fromstring("""
+        <osm>
+          <relation id="20">
+            <member type="way" ref="a" role="from"/>
+            <member type="way" ref="b" role="via"/>
+            <member type="way" ref="c" role="via"/>
+            <member type="way" ref="d" role="to"/>
+            <tag k="type" v="restriction"/><tag k="restriction" v="no_left_turn"/>
+          </relation>
+        </osm>
+        """)
+        for node in "123456":
+            ET.SubElement(root, "node", id=node, lat="34", lon="135.00" + node)
+        for ref, nodes in zip("abcd", ("12", "432", "45", "56")):
+            way = ET.SubElement(root, "way", id=ref)
+            for node in nodes:
+                ET.SubElement(way, "nd", ref=node)
+            ET.SubElement(way, "tag", k="highway", v="residential")
+            ET.SubElement(way, "tag", k="oneway", v="-1" if ref == "b" else "yes")
+        network = convert(root, ["1", "2", "6"])
+        self.assertEqual(network["forbidden_sequences"], [list("123456")])
+        paths = build_matrix(network, include_paths=True)["paths"]
+        self.assertIsNone(paths[0][2])
+        self.assertEqual(paths[1][2], list("23456"))
+
+        root.find("./way[@id='b']/tag[@k='oneway']").set("v", "yes")
+        network = convert(root, ["1", "6"])
+        self.assertEqual(network["forbidden_sequences"], [])
+        self.assertEqual(network["skipped_restriction_reasons"], {"no_directed_match": 1})
+
+        root.find("./way[@id='b']/tag[@k='oneway']").set("v", "-1")
+        incoming = root.find("./way[@id='a']")
+        ET.SubElement(incoming, "nd", ref="3")
+        incoming.find("tag[@k='oneway']").set("v", "no")
+        network = convert(root, ["1", "6"])
+        self.assertEqual(network["forbidden_sequences"], [])
+        self.assertEqual(network["skipped_restriction_reasons"], {"ambiguous_directed_match": 1})

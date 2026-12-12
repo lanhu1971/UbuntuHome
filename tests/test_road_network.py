@@ -6,6 +6,18 @@ from src.road_network.matrix import build_matrix
 
 
 class RoadNetworkTests(unittest.TestCase):
+    def test_forbidden_sequence_distinguishes_approaches(self):
+        scenario = {
+            "edges": [{"from": a, "to": b, "distance_m": 1, "duration_s": 1}
+                      for a, b in [("a", "b"), ("b", "c"), ("c", "d"),
+                                   ("a", "x"), ("x", "b")]],
+            "stop_nodes": ["a", "b", "d"],
+            "forbidden_sequences": [["a", "b", "c", "d"]],
+        }
+        paths = build_matrix(scenario, include_paths=True)["paths"]
+        self.assertEqual(paths[0][2], ["a", "x", "b", "c", "d"])
+        self.assertEqual(paths[1][2], ["b", "c", "d"])
+
     def setUp(self):
         self.scenario = json.loads((Path(__file__).parent / "fixtures" / "road_network.json").read_text())
 

@@ -103,3 +103,4 @@
   In this extract, the outbound route is 844 m and 105 seconds. The matrix CLI returns exit code 1 because the return route is unreachable.
 
 - Added `skipped_restriction_reasons` to the OSM import output. The 28 skips in Osaka comprised 17 unsupported via-way restrictions and 11 cases with no matching combination of directed edges. Ten involved one via way, six involved two, and one involved three.
+- The road matrix accepts `forbidden_sequences` of four or more consecutive nodes. A synthetic test confirms that the detour depends on the approach. Automatic conversion from OSM via-way relations is pending.

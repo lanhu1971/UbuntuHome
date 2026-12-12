@@ -33,6 +33,16 @@ def network_from_input(data):
             raise ValueError("A forbidden turn must reference two existing directed edges")
         forbidden.add((previous, current, following))
 
+    sequences = set()
+    for sequence in data.get("forbidden_sequences", []):
+        if not isinstance(sequence, list) or len(sequence) < 4 or any(
+            not isinstance(node, str) for node in sequence
+        ):
+            raise ValueError("Each forbidden sequence needs at least four consecutive node IDs")
+        if any(edge not in edges for edge in zip(sequence, sequence[1:])):
+            raise ValueError("A forbidden sequence must follow existing directed edges")
+        sequences.add(tuple(sequence))
+
     stops = data["stop_nodes"]
     if not isinstance(stops, list) or not stops or any(node not in nodes for node in stops):
         raise ValueError("stop_nodes must be a nonempty list of road node IDs")
@@ -49,49 +59,61 @@ def network_from_input(data):
             raise ValueError(f"Permitted approaches for {stop} must reference existing incoming edges")
     return adjacency, forbidden, stops, ban_u_turns, {
         stop: set(incoming) for stop, incoming in approaches.items()
+    }, sequences
+
+
+def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns, approaches,
+                   sequences=(), *, include_paths=False):
+    prefixes = {
+        sequence[:length] for sequence in sequences for length in range(3, len(sequence))
     }
-
-
-def shortest_paths(start, targets, adjacency, forbidden, ban_u_turns, approaches, *, include_paths=False):
-    # The incoming node is part of the search state because turns depend on it.
-    distances = {(None, start): (0, 0)}
+    # Keep the incoming edge plus any longer suffix that can begin a prohibited sequence.
+    distances = {(start,): (0, 0)}
     parents = {}
-    queue = [(0, 0, "", start)]
+    queue = [(0, 0, (start,))]
     remaining = set(targets)
     found = {}
     while queue and remaining:
-        duration, distance, previous_id, current = heappop(queue)
-        previous = previous_id or None
-        if distances[(previous, current)] != (duration, distance):
+        duration, distance, history = heappop(queue)
+        current = history[-1]
+        previous = history[-2] if len(history) > 1 else None
+        if distances[history] != (duration, distance):
             continue
         valid_arrival = previous is None or current not in approaches or previous in approaches[current]
         if current in remaining and valid_arrival:
             found[current] = (duration, distance)
             if include_paths:
                 path = [current]
-                state = (previous, current)
+                state = history
                 while state in parents:
                     state = parents[state]
-                    path.append(state[1])
+                    path.append(state[-1])
                 found[current] += (list(reversed(path)),)
             remaining.remove(current)
         for following, edge_distance, edge_duration in adjacency[current]:
             if (ban_u_turns and previous == following) or (previous, current, following) in forbidden:
                 continue
-            state = (current, following)
+            extension = (*history, following)
+            if (extension in sequences or any(extension[index:] in sequences
+                                              for index in range(1, len(extension) - 3))):
+                continue
+            state = extension
+            while len(state) > 2 and state not in prefixes:
+                state = state[1:]
             cost = (duration + edge_duration, distance + edge_distance)
             if state not in distances or cost < distances[state]:
                 distances[state] = cost
                 if include_paths:
-                    parents[state] = (previous, current)
-                heappush(queue, (*cost, *state))
+                    parents[state] = history
+                heappush(queue, (*cost, state))
     return found
 
 
 def build_matrix(data, *, include_paths=False):
-    adjacency, forbidden, stops, ban_u_turns, approaches = network_from_input(data)
+    adjacency, forbidden, stops, ban_u_turns, approaches, sequences = network_from_input(data)
     results = {
-        start: shortest_paths(start, stops, adjacency, forbidden, ban_u_turns, approaches, include_paths=include_paths)
+        start: shortest_paths(start, stops, adjacency, forbidden, ban_u_turns, approaches,
+                              sequences, include_paths=include_paths)
         for start in dict.fromkeys(stops)
     }
     result = {

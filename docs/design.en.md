@@ -163,16 +163,33 @@ The [matrix calculation](../src/road_network/matrix.py) checks **whether the del
 Assign roadside delivery point P to `left_side_stops[S]` manually. S is the corresponding road node and A the predecessor. Read A and S from `coordinates`. For all points x is longitude and y latitude. Missing candidate coordinates cause an input error.
 
 ```text
-A = (xA, yA)    S = (xS, yS)    P = (xP, yP)
-C = (xS - xA) * (yP - yS) - (yS - yA) * (xP - xS)
-left = C > 1e-15
+              ● P (delivery point)
+              │
+A ● ────────→ ● S (road stop)
+    Travel
 ```
 
+When travelling from A to S, P lies to the left in this example. The cross product C of A→S and S→P determines the side in square degrees.
+
+$$
+C=(x_S-x_A)(y_P-y_S)-(y_S-y_A)(x_P-x_S)
+$$
+
+| Condition | Position | Left-side arrival |
+| --- | --- | --- |
+| C > 10⁻¹⁵ | Left | Allowed |
+| C < 0 | Right | Prohibited |
+| 0 ≤ C ≤ 10⁻¹⁵ | Indeterminate because the points are collinear or the value is below or at the threshold | Prohibited |
+
 1. Enumerate incoming edges A→S, limiting A to `stop_approaches[S]` when supplied.
-2. Keep only edges whose cross product C of A→S and S→P exceeds the threshold in square degrees. Reject right-side, collinear and small positive values at or below the threshold. This local planar test ignores road offset and lane width.
+2. Keep only approaches that pass the table’s left-side test. This local planar approximation ignores road offset and lane width.
 3. Allow through travel from other directions and continue searching for an eligible arrival. If none exists, both metrics are `null` and `unreachable_pairs` lists the zero-based origin and destination indices. Restrictions apply per road node across customers. Same-node legs remain zero without an approach check.
 
 ### U-turn bans and turn restrictions
+
+- **Immediate reversal** — With `ban_u_turns=true`, reject A→B→A.
+- **Junction-specific ban** — At a junction covered by an OSM `no_u_turn` restriction, reject the specified incoming-to-outgoing edge transition.
+- **Multi-way ban** — Reject paths that traverse a complete node sequence listed in `forbidden_sequences`.
 
 The importer reads [OSM turn restrictions](https://wiki.openstreetmap.org/wiki/Relation:restriction) from `type=restriction` relations with one `from` way, a `via` node or ordered ways, and one `to` way. It requires a unique directed match. It skips relations with `except` or `restriction:*`, unsupported members, no match or multiple matches.
 

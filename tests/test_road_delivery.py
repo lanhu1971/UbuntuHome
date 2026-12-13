@@ -71,3 +71,33 @@ class RoadDeliveryTests(unittest.TestCase):
         self.assertEqual([[s["node_id"] for s in r["stops"]] for r in plan["routes"]],
                          [[10, 11, 10], [20, 21, 20]])
         self.assertEqual([r["distance_m"] for r in plan["routes"]], [1000, 1000])
+
+    def test_compare_arrival_and_reversal_rules(self):
+        output = subprocess.run([
+            sys.executable, "-m", "src.delivery.compare_plans",
+            str(self.scenario.with_name("road_side_scenario.json")), "--road-network",
+            str(self.network.with_name("road_side_comparison.json")),
+        ], check=True, capture_output=True, text=True)
+        plans = json.loads(output.stdout)["plans"]
+        for case, values in {
+            "baseline": (6000, 12, 220), "left_only": (8000, 16, 260),
+            "ban_only": (6000, 12, 220), "both": (9000, 18, 280),
+        }.items():
+            self.assertEqual(tuple(plans[case][k] for k in
+                                   ("distance_m", "driving_min", "vehicle_cost")), values)
+        self.assertEqual(plans["both"]["delta_from_baseline"],
+                         {"distance_m": 3000, "driving_min": 6, "vehicle_cost": 60})
+
+    def test_comparison_keeps_explicit_bans_and_reports_missing_solution(self):
+        from src.delivery.compare_plans import compare_road_constraints
+
+        scenario = json.loads(self.scenario.with_name("road_side_scenario.json").read_text())
+        network = json.loads(self.network.with_name("road_side_comparison.json").read_text())
+        network["forbidden_turns"] = [["west", "far", "east"]]
+        plans = compare_road_constraints(scenario, network)["plans"]
+        self.assertEqual(plans["left_only"]["distance_m"], 8000)
+        self.assertEqual(plans["both"], {"solution_status": "no_solution_found",
+                                         "delta_from_baseline": None})
+        del scenario["vehicles"][0]["fixed_cost"]
+        with self.assertRaises((KeyError, ValueError)):
+            compare_road_constraints(scenario, network)

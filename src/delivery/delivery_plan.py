@@ -157,6 +157,10 @@ def route_vehicle_cost(route, vehicle):
     return {"fixed": fixed, "driving": driving, "total": fixed + driving}
 
 
+class NoPlanFound(ValueError):
+    """The routing solver returned no schedule for this scenario."""
+
+
 def build_plan(data, *, road_geometry=None):
     nodes, vehicles, distances, durations = validate_input(data)
     solver_vehicles = [vehicle | {"vehicle_name": vehicle["name"]} for vehicle in vehicles]
@@ -168,7 +172,7 @@ def build_plan(data, *, road_geometry=None):
         forbidden_arcs=data.get("forbidden_arcs", ()),
     )
     if schedules is None:
-        raise ValueError("No feasible VRPTW solution found")
+        raise NoPlanFound("No feasible VRPTW solution found")
 
     routes = []
     changes = shipment_load_changes(nodes, pairs) if pairs else None

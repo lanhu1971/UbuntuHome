@@ -1,0 +1,11 @@
+{
+  "coordinates": {"west": [135.49, 34.71], "east": [135.52, 34.71], "far": [135.53, 34.71]},
+  "left_side_stops": {"east": [135.52, 34.7099]},
+  "edges": [
+    {"from": "west", "to": "east", "distance_m": 3000, "duration_s": 360},
+    {"from": "east", "to": "west", "distance_m": 3000, "duration_s": 360},
+    {"from": "east", "to": "far", "distance_m": 1000, "duration_s": 120},
+    {"from": "far", "to": "east", "distance_m": 1000, "duration_s": 120},
+    {"from": "west", "to": "far", "distance_m": 5000, "duration_s": 600}
+  ]
+}

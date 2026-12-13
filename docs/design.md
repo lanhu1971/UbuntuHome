@@ -233,6 +233,23 @@ C=(x_S-x_A)(y_P-y_S)-(y_S-y_A)(x_P-x_S)
 | `ban_u_turns=true` | S→W→S が禁止され到達不能 | `null`・`null` |
 | `forbidden_turns=[["S","W","S"]]` を追加 | 個別禁止により到達不能 | `null`・`null` |
 
+### 往復配送での道路制約の比較
+
+```bash
+python -m src.delivery.compare_plans tests/fixtures/road_side_scenario.json --road-network tests/fixtures/road_side_comparison.json
+```
+
+シナリオの目的関数、個別の転向禁止、手動の進入指定は固定します。道路網の即時反転禁止フラグを上書きし、必須の `left_side_stops` の適用有無と組み合わせます。各車両に `fixed_cost` と `cost_per_driving_minute` を指定してください。合成例では稼働車両の固定費100、走行1分あたり10とします。
+
+| 条件 | 距離（m） | 走行時間（分） | 車両費用 |
+| --- | ---: | ---: | ---: |
+| `baseline` | 6000 | 12 | 220 |
+| `left_only` | 8000 | 16 | 260 |
+| `ban_only` | 6000 | 12 | 220 |
+| `both` | 9000 | 18 | 280 |
+
+即時反転禁止は区間内に適用され、配送先で履歴がリセットされます。表は実行可能解の比較です。解が得られないケースは `no_solution_found`、基準または比較対象の解がない場合は基準との差を `null` とします。
+
 ### 実道路データと経路エンジンの比較
 
 | 候補 | 進入方向・道路制約 | 表示・保存・運用 |

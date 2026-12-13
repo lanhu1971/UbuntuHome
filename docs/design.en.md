@@ -233,6 +233,23 @@ The delivery point lies north of S. W→S gives C ≈ +10⁻⁷ and E→S gives 
 | Set `ban_u_turns=true` | Unreachable because S→W→S is blocked | `null`, `null` |
 | Add `forbidden_turns=[["S","W","S"]]` | Unreachable under the explicit ban | `null`, `null` |
 
+### Compare road constraints on a round trip
+
+```bash
+python -m src.delivery.compare_plans tests/fixtures/road_side_scenario.json --road-network tests/fixtures/road_side_comparison.json
+```
+
+Keep the scenario objective, explicit turn bans and manual approaches fixed. Override the network’s immediate reversal flag and toggle its required `left_side_stops` mapping. Supply each vehicle’s `fixed_cost` and `cost_per_driving_minute`. The synthetic example uses 100 per active vehicle plus 10 per driving minute.
+
+| Case | Distance (m) | Driving (min) | Cost |
+| --- | ---: | ---: | ---: |
+| `baseline` | 6000 | 12 | 220 |
+| `left_only` | 8000 | 16 | 260 |
+| `ban_only` | 6000 | 12 | 220 |
+| `both` | 9000 | 18 | 280 |
+
+The immediate reversal rule applies within each leg. Travel history resets at service stops. These are feasible results. If the solver returns no plan, the case reports `no_solution_found`. The difference from baseline is null if either plan is missing.
+
 ### Real-world road data and routing engine comparison
 
 | Candidate | Approaches and road constraints | Display, storage, and operations |

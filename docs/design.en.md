@@ -8,6 +8,8 @@ See the [architecture](../README.en.md#system-architecture), [database schema an
 
 The loopback server serves only the dashboard at `/`. At startup, solve the same VRPTW twice under the existing time and cost objectives. Cost both feasible plans using the same vehicle rates. Fleet KPIs include all routes. Count a vehicle when it visits a customer or travels a positive distance. Vehicle selection filters only the diagram and schedule. Verify both objectives, the selected JSON download, mobile layout and escaped scenario labels. No database writes or external requests are needed.
 
+The independent facility tab runs the single-stage CP-SAT models below at startup. The demo uses three cost units per grid step per demand unit. With total demand 42, the capacitated optimum opens West, North and East for 507 transport plus 380 fixed. P-Median at p=2 yields 567 transport only. Do not compare these totals as savings. The diagram connects customers to sites directly. Filtering leaves overall KPIs unchanged. No assignments are drawn for infeasible or unknown results.
+
 ## Route results and visualization
 
 - Each plan records its input source, solution status, and cost units. Each vehicle records stop order, total demand, capacity, and segment distances and times. Use identifiers because names can repeat.

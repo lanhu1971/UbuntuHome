@@ -16,6 +16,10 @@ python -m src.web
 
 時間重視と費用重視を切り替え、車両を選択して経路と訪問表を絞り込めます。選択中の計画は JSON で保存できます。既定は配送先12件、車両4台の架空の道路網です。DB・地図 API は不要です。費用設定付きの入力例は `--scenario tests/fixtures/delivery_objective_comparison.json` です。対応する道路網があれば `--road-network` を併用できます。`--html /tmp/scm-preview.html` で新規パスに単体 HTML を作成できます。両案と訪問先の座標が含まれます。
 
+### 拠点配置
+
+[拠点配置](http://127.0.0.1:8765/#facility-ja) で容量制約付きと P-Median を切り替えます。開設拠点を選ぶと担当顧客を絞り込めます。結果 JSON は選択モデルの全体を保存します。配送計画とは独立した合成例で、候補5拠点、顧客12件、P-Median の開設数は1～5です。独自入力は `python -m src.web --facility tests/fixtures/facility_scenario.json` の形式で、座標・容量・固定費・需要・全組み合わせの輸送単価・開設数 `p` を指定します。独自入力では指定した `p` だけを計算します。
+
 ## 開発環境
 
 | 項目 | 確認値 |

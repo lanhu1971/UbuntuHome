@@ -5,6 +5,7 @@ import json
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+from .facilities import alternatives
 from ..delivery.delivery_plan import build_plan, route_vehicle_cost, with_road_network
 
 
@@ -41,15 +42,18 @@ def demo():
                              dict(edges=edges, coordinates=coordinates), include_geometry=True)
 
 
-def dashboard(scenario, geometry=None, *, sample=False):
+def dashboard(scenario, geometry=None, *, sample=False, facility=None):
     vehicles = {v["id"]: v for v in scenario["vehicles"]}
     plans = []
     for objective in ("driving_time", "vehicle_cost"):
         plan = build_plan(scenario | {"objective": objective}, road_geometry=geometry)
         costs = [route_vehicle_cost(r, vehicles[r["vehicle_id"]])["total"] for r in plan["routes"]]
         plans.append({"plan": plan, "costs": costs})
-    data = json.dumps({"sample": sample, "plans": plans}, ensure_ascii=False)
+    payload = {"sample": sample, "plans": plans, "facility": alternatives(facility)}
+    data = json.dumps(payload, ensure_ascii=False)
     template = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+    module = Path(__file__).with_name("facility.js").read_text(encoding="utf-8")
+    template = template.replace("__FACILITY_JS__", module)
     return template.replace("__SCM_DATA__", data.replace("<", r"\u003c")).encode()
 
 
@@ -57,6 +61,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", type=Path, help="Independent JSON scenario with vehicle costs")
     parser.add_argument("--road-network", type=Path)
+    parser.add_argument("--facility", type=Path, help="Facility location scenario with coordinates")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--html", type=Path, help="Write a standalone snapshot instead of serving")
     args = parser.parse_args()
@@ -70,7 +75,8 @@ def main():
             scenario, geometry = with_road_network(scenario, network, include_geometry=True)
     else:
         scenario, geometry = demo()
-    page = dashboard(scenario, geometry, sample=not args.scenario)
+    facility = json.loads(args.facility.read_text(encoding="utf-8")) if args.facility else None
+    page = dashboard(scenario, geometry, sample=not args.scenario, facility=facility)
     if args.html:
         with args.html.open("xb") as output:
             output.write(page)

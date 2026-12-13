@@ -16,7 +16,7 @@ h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:17px}
 main{padding:24px 0 42px}
 button,select{cursor:pointer;font:inherit;color:inherit;padding:9px 16px;background:white;border:1px solid #d6dfeb;border-radius:8px;font-weight:600}
 button:hover,select:hover{border-color:#1263cc}
-button[aria-pressed=true],#save{background:#155fc4;color:white;border-color:#155fc4}
+.controls button[aria-pressed=true],#save{background:#155fc4;color:white;border-color:#155fc4}
 .controls{display:flex;flex-wrap:wrap;gap:6px}
 .muted,small{color:#61748b;font-size:13px}
 .tag{font-size:12px;color:#06745e;background:#dff6ef;border-radius:5px;padding:4px 8px}
@@ -49,9 +49,19 @@ th{background:#f7f9fc;color:#526880;font-size:13px}
 footer{padding:14px 0}
 @media(max-width:900px){.workspace{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:520px){.wrap{width:94%}.value{font-size:23px}article{padding:12px}.cards{gap:8px}button,select{font-size:13px;padding:8px 10px}header small{font-size:10px}h1{font-size:22px}.brand{font-size:16px}}
+nav{display:flex;gap:26px;border-bottom:1px solid #cfd9e6}
+nav a{padding:14px 3px;text-decoration:none;color:#526880;font-weight:650;border-bottom:3px solid transparent}
+nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
+#allocation{width:100%;display:block;background:#f4f8fc}
+#allocation text{font-size:14px;font-weight:600;text-anchor:middle;fill:#203b52}
+#facilityView .controls{align-items:center}
+#siteList{overflow:auto;max-height:430px}
+#facilityStatus{margin-top:6px}
+#facilityLegend{padding:12px 18px}
 </style>
 <header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
-<main class="wrap">
+<nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a></nav>
+<main class="wrap" id="vrpView">
 <div class="row"><div><h1 data-en="Delivery plan">配送計画</h1><p class="muted" id="source"></p></div>
 <div class="controls"><button id="time" data-en="Driving time">走行時間重視</button><button id="cost" data-en="Vehicle cost">車両費用重視</button><button id="save" data-en="↓ Download JSON">↓ 計画 JSON</button></div></div>
 <div class="cards" id="metrics"></div>
@@ -67,9 +77,29 @@ footer{padding:14px 0}
 <div class="scroll"><table><thead><tr><th data-en="Objective">目的関数</th><th data-en="Active vehicles">稼働台数</th><th data-en="Distance">総距離</th><th data-en="Driving time">走行時間</th><th data-en="Waiting time">待機時間</th><th data-en="Vehicle cost">車両費用</th></tr></thead><tbody id="comparison"></tbody></table></div></section>
 <footer class="muted" id="note"></footer>
 </main>
+<main class="wrap" id="facilityView" hidden>
+<div class="row"><div><h1 data-en="Facility location">拠点配置</h1><p id="facilityStatus" class="muted"></p></div>
+<div class="controls">
+<button id="capacitated" data-en="Capacitated">容量制約付き</button>
+<button id="median">P-Median</button>
+<label id="pControl"><span data-en="Sites">開設数</span> <select id="pCount"></select></label>
+<button id="facilitySave" data-en="↓ Result JSON">↓ 結果 JSON</button>
+</div></div>
+<div id="facilityMetrics" class="cards"></div>
+<div class="workspace">
+<section><div class="section"><h2 data-en="Customer assignments">顧客割り当て図</h2><span class="tag" id="demand"></span></div>
+<svg id="allocation" viewBox="0 0 800 420" role="img"></svg>
+<div id="facilityLegend" class="muted" data-en="◆ Open site　◇ Closed site　● Customer · Lines show assignments">◆ 開設　◇ 未開設　● 顧客 ・ 線は割り当てを表示</div></section>
+<section><div class="section"><h2 data-en="Candidate sites">候補拠点</h2><button id="showSites" data-en="All sites">全拠点</button></div><div id="siteList"></div></section>
+</div>
+<section><div class="section"><h2 data-en="Allocation details">需要配分の明細</h2><span id="allocationScope" class="tag"></span></div>
+<div class="scroll"><table><thead><tr><th data-en="Customer">顧客</th><th data-en="Assigned site">担当拠点</th><th data-en="Demand">需要</th><th data-en="Unit cost">輸送単価</th><th data-en="Transport cost">輸送費</th></tr></thead>
+<tbody id="assignmentRows"></tbody></table></div></section>
+<footer class="muted" id="facilityNote"></footer>
+</main>
 <script id="data" type="application/json">__SCM_DATA__</script>
 <script>
-const {sample,plans}=JSON.parse(document.querySelector('#data').textContent);
+const {sample,plans,facility}=JSON.parse(document.querySelector('#data').textContent);
 const $=id=>document.getElementById(id);
 const colors=['#1a60c4','#078774','#8653ca','#e26922','#a53e64'];
 const color=i=>colors[i%colors.length];
@@ -82,16 +112,23 @@ const stopName=s=>sample&&english?locations[s.node_id-1]:s.name;
 const deliveries=n=>n+tr(' 件',n===1?' stop':' stops');
 const staticText=Array.from(document.querySelectorAll('[data-en]'),el=>[el,el.textContent]);
 function changeLanguage(){
-  english=location.hash==='#en';
+  english=location.hash.endsWith('en');
+  const sites=location.hash.startsWith('#facility');
+  $('vrpView').hidden=sites;
+  $('facilityView').hidden=!sites;
+  $('vrpLink').href=tr('#ja','#en');
+  $('facilityLink').href=tr('#facility-ja','#facility-en');
+  $('vrpLink').setAttribute('aria-current',sites?'false':'page');
+  $('facilityLink').setAttribute('aria-current',sites?'page':'false');
   document.documentElement.lang=tr('ja','en');
-  document.title=tr('配送計画','Delivery plan')+' | SCM Console';
-  $('language').href=tr('#en','#ja');
+  document.title=(sites?tr('拠点配置','Facility location'):tr('配送計画','Delivery plan'))+' | SCM Console';
+  $('language').href=(sites?'#facility-':'#')+tr('en','ja');
   $('language').textContent=tr('English','日本語');
   for(const [el,ja] of staticText)el.textContent=tr(ja,el.dataset.en);
   $('minus').setAttribute('aria-label',tr('縮小','Zoom out'));
   $('plus').setAttribute('aria-label',tr('拡大','Zoom in'));
   $('plot').setAttribute('aria-label',tr('配送先と車両別の訪問順','Stops numbered by visit order for each vehicle'));
-  render();
+  if(sites)renderFacility();else render();
 }
 const fmt=n=>n.toLocaleString('ja-JP');
 const clock=n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':');
@@ -185,11 +222,13 @@ $('all').onclick=reset;
 $('plus').onclick=()=>{zoom=Math.min(4,zoom*1.3);draw()};
 $('minus').onclick=()=>{zoom=Math.max(.6,zoom/1.3);draw()};
 $('reset').onclick=()=>{zoom=1;draw()};
-$('save').onclick=()=>{
+function downloadJSON(data,name){
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([JSON.stringify(plans[current].plan,null,2)],{type:'application/json'}));
-  a.download='plan-'+(current?'cost':'time')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+  a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
+$('save').onclick=()=>downloadJSON(plans[current].plan,'plan-'+(current?'cost':'time')+'.json');
+__FACILITY_JS__
 window.addEventListener('hashchange',changeLanguage);
 changeLanguage();
 </script></html>

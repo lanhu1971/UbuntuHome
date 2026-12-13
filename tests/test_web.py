@@ -27,3 +27,29 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(sum(cost["costs"]), cost["plan"]["total_vehicle_cost"])
         self.assertGreater(sum(time["costs"]), sum(cost["costs"]))
         self.assertIn(name, [s["name"] for r in time["plan"]["routes"] for s in r["stops"]])
+
+
+class FacilityDashboardTests(unittest.TestCase):
+    def test_demo_assignments(self):
+        from src.web.facilities import alternatives
+
+        data = alternatives()
+        result = data["capacitated"]
+        self.assertEqual((result["status"], result["total_cost"]), ("OPTIMAL", 887))
+        self.assertEqual(len(result["assignments"]), 12)
+        self.assertTrue(all(f["assigned_demand"] <= f["capacity"] for f in result["facilities"]))
+        self.assertEqual([r["total_cost"] for r in data["median"]], [723, 567, 465, 441, 441])
+
+    def test_custom_scenario_and_infeasibility(self):
+        from src.web.facilities import alternatives
+
+        data = json.loads((Path(__file__).parent / "fixtures" / "facility_scenario.json").read_text())
+        result = alternatives(data)
+        self.assertEqual(result["capacitated"]["total_cost"], 20)
+        self.assertEqual(result["median"][0]["total_cost"], 26)
+        for site in data["facilities"]:
+            site["capacity"] = 0
+        self.assertEqual(alternatives(data)["capacitated"]["status"], "INFEASIBLE")
+        del data["customers"][0]["lon"]
+        with self.assertRaisesRegex(ValueError, "coordinate"):
+            alternatives(data)

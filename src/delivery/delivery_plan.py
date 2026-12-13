@@ -16,6 +16,7 @@ if __name__ == "__main__" and not __package__:
     __package__ = "src.delivery"
 
 from .delivery_report import render_report
+from .kml import write_kml
 from ..integrations.google_matrix import get_engine
 from ..road_network.matrix import build_matrix
 from ..Vrp.solve_vrptw import DEPOT_CLOSE, DEPOT_OPEN, shipment_load_changes, solve_vrptw
@@ -222,6 +223,8 @@ def build_plan(data, *, road_geometry=None):
     if minimize_cost:
         plan["objective"] = "vehicle_cost"
         plan["total_vehicle_cost"] = sum(route["cost"]["total"] for route in routes)
+    if data.get("road_attribution"):
+        plan["road_attribution"] = data["road_attribution"]
     content = json.dumps(plan, sort_keys=True, ensure_ascii=False)
     plan["plan_id"] = str(uuid5(PLAN_NAMESPACE, content))
     return plan
@@ -283,6 +286,7 @@ def export_plan(plan, destination):
         for name, value in (("plan.json", plan), ("stops.geojson", points), ("routes.geojson", segments)):
             (directory / name).write_text(json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         (directory / "report.html").write_text(render_report(plan), encoding="utf-8")
+        write_kml(directory / "delivery.kml", plan, points, segments)
         directory.rename(destination)
 
 
@@ -315,6 +319,8 @@ def with_road_network(scenario, network, *, include_geometry=False):
         key: [[0 if value is None else value for value in row] for row in result[key]]
         for key in ("distance_m", "duration_s")
     }
+    if network.get("attribution"):
+        scenario["road_attribution"] = network["attribution"]
     scenario["forbidden_arcs"] = scenario.get("forbidden_arcs", []) + result["unreachable_pairs"]
     if include_geometry:
         geometry = road_geometry_from_paths(result["paths"], coordinates) if include_paths else None

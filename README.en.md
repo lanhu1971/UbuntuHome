@@ -192,7 +192,8 @@ python -m src.delivery.delivery_plan solve tests/fixtures/delivery_scenario.json
 ```
 
 - Open `report.html` for a stop-order diagram, per-vehicle schedule, driving/waiting/service Gantt chart, distance, time, and capacity utilization.
-- Add `stops.geojson` and `routes.geojson` as vector layers in QGIS. QGIS 3.34.4 was verified. Use **Layer → Add Layer → Add Vector Layer** and inspect vehicle IDs and stop order in the attribute tables. Geometry uses WGS 84 (EPSG:4326) and connects stops with straight segments.
+- Both `solve` and `export` write `delivery.kml` locally. To display it in Google My Maps, upload it to Drive and select **Import → Google Drive** in a layer. Check permission to share stop names and coordinates before uploading. Points show visit order and arrival time. Lines follow the same geometry as GeoJSON. The exporter makes no Google API calls.
+- Add `stops.geojson` and `routes.geojson` as vector layers in QGIS. QGIS 3.34.4 was verified. Use **Layer → Add Layer → Add Vector Layer** and inspect vehicle IDs and stop order in the attribute tables. Geometry uses WGS 84 (EPSG:4326) and follows road geometry when available, otherwise connecting stops with straight segments.
 - `plan.json` uses the same structure as stored plans. Specify a new destination under an existing directory. Keep real delivery data outside Git.
 
 The JSON `nodes` array starts with depot ID 1 and has unique customer IDs. The `vehicles` entries identify departure and return depots. Supply square `distance_m` and `duration_s` matrices in node order with zero diagonals. Distances are in meters, driving times in seconds, and windows and service times in minutes. Set `input_source` to `independent` for an independently produced matrix with appropriate rights. Check the applicable terms before reusing external data. [Google Routes API policies](https://developers.google.com/maps/documentation/routes/policies)

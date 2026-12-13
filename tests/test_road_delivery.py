@@ -4,6 +4,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 
 from src.delivery.delivery_plan import build_plan, with_road_network
 
@@ -17,13 +18,26 @@ class RoadDeliveryTests(unittest.TestCase):
     def test_cli_uses_restricted_road_network_costs(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / "plan"
+            network_file = Path(directory) / "network.json"
+            network = json.loads(self.network.read_text())
+            network["attribution"] = "© OpenStreetMap contributors"
+            network_file.write_text(json.dumps(network))
             subprocess.run([
                 sys.executable, "-m", "src.delivery.delivery_plan", "solve",
-                str(self.scenario), str(output), "--road-network", str(self.network),
+                str(self.scenario), str(output), "--road-network", str(network_file),
             ], check=True, capture_output=True, text=True)
             plan = json.loads((output / "plan.json").read_text())
-            report = (output / "report.html").read_text()
             geojson = json.loads((output / "routes.geojson").read_text())
+            kml = ET.parse(output / "delivery.kml")
+            self.assertEqual(len(kml.findall(".//{*}Point")), 3)
+            self.assertEqual(kml.find(".//{*}Document/{*}description").text,
+                             network["attribution"])
+            lines = kml.findall(".//{*}LineString/{*}coordinates")
+            for line, feature in zip(lines, geojson["features"], strict=True):
+                self.assertEqual([[float(v) for v in pair.split(",")[:2]]
+                                  for pair in line.text.split()],
+                                 feature["geometry"]["coordinates"])
+            report = (output / "report.html").read_text()
             self.assertIn("指定された道路ネットワーク", report)
         outbound = geojson["features"][0]
         self.assertEqual(outbound["properties"]["geometry_source"], "road_network")

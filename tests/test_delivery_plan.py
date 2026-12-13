@@ -7,6 +7,7 @@ import json
 import os
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from sqlalchemy import create_engine, text
@@ -58,6 +59,11 @@ class DeliveryPlanTests(unittest.TestCase):
             output = Path(temp) / "plan"
             export_plan(plan, output)
             self.assertEqual(json.loads((output / "plan.json").read_text()), plan)
+            kml = ET.parse(output / "delivery.kml")
+            self.assertEqual(len(kml.findall(".//{*}Point")), 6)
+            self.assertEqual(len(kml.findall(".//{*}LineString")), 3)
+            self.assertIn('顧客 <script> & "A"', kml.findall(".//{*}Placemark/{*}name")[1].text)
+            self.assertEqual(kml.find(".//{*}LineString/../{*}description").text, "straight_segment")
             report = (output / "report.html").read_text()
             for label in ("訪問順マップ", "ガントチャート", "車両別配送スケジュール", "9.50 km", "100.0%"):
                 self.assertIn(label, report)

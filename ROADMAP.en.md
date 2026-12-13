@@ -2,7 +2,7 @@
 
 [日本語](ROADMAP.md) · English
 
-The steps are in implementation order. Facility location optimization (v0.3.0) follows v0.2.0.
+STEP 6 is underway. The [local web preview](README.en.md) covers route visualization, schedules, KPIs and plan comparison. Database administration, interactive scenario editing and AI integration remain pending.
 
 | Step | Goal | Scope |
 | --- | --- | --- |

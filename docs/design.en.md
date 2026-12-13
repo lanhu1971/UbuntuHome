@@ -4,6 +4,10 @@
 
 See the [architecture](../README.en.md#system-architecture), [database schema and ER diagram](../README.en.md#live-database-schema), [CVRP and VRPTW models](../README.en.md#cvrp-and-vrptw-models), and [test commands](../README.en.md#testing) for the v0.1.0 baseline. This document covers v0.2.0.
 
+## STEP 6 · Local web preview (v1.0.0)
+
+The loopback server serves only the dashboard at `/`. At startup, solve the same VRPTW twice under the existing time and cost objectives. Cost both feasible plans using the same vehicle rates. Fleet KPIs include all routes. Count a vehicle when it visits a customer or travels a positive distance. Vehicle selection filters only the diagram and schedule. Verify both objectives, the selected JSON download, mobile layout and escaped scenario labels. No database writes or external requests are needed.
+
 ## Route results and visualization
 
 - Each plan records its input source, solution status, and cost units. Each vehicle records stop order, total demand, capacity, and segment distances and times. Use identifiers because names can repeat.

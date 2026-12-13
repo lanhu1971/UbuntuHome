@@ -1,0 +1,97 @@
+"""Serve two VRPTW plans on the loopback interface, without a database."""
+
+import argparse
+import json
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from pathlib import Path
+
+from ..delivery.delivery_plan import build_plan, route_vehicle_cost, with_road_network
+
+
+def demo():
+    # Synthetic street grid. Coordinates are illustrative, not actual roads.
+    places = [
+        (7, 4, "中央配送センター"), (2, 2, "西町店"), (4, 1, "北西倉庫"),
+        (1, 5, "港北店"), (5, 6, "南市場"), (8, 1, "北町店"),
+        (11, 2, "東物流センター"), (13, 4, "東口店"), (11, 7, "南東倉庫"),
+        (7, 7, "南町店"), (3, 7, "西公園店"), (12, 1, "東北店"), (9, 5, "中央市場"),
+    ]
+    coordinates = {f"{x}-{y}": [135.46 + x * .006, 34.73 - y * .005]
+                   for x in range(15) for y in range(9)}
+    edges = []
+    for origin in coordinates:
+        x, y = map(int, origin.split("-"))
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            dest = f"{x+dx}-{y+dy}"
+            if dest in coordinates:
+                edges.append({"from": origin, "to": dest, "distance_m": 550,
+                              "duration_s": 120 if dx else 150})
+    nodes = []
+    for i, (x, y, name) in enumerate(places):
+        key = f"{x}-{y}"
+        lon, lat = coordinates[key]
+        nodes.append(dict(id=i+1, road_node_id=key, name=name, lon=lon, lat=lat,
+                          demand=2 if i else 0, service_time=10 if i else 0,
+                          tw_start=480, tw_end=780 if i else 1020))
+    vehicles = [dict(id=i, name=f"配送車 {i:02}", capacity=cap, fixed_cost=fixed,
+                     cost_per_driving_minute=rate, start_depot_id=1, end_depot_id=1)
+                for i, (cap, fixed, rate) in enumerate([(10, 3800, 60), (10, 4200, 45),
+                                                       (10, 3600, 55), (14, 6900, 40)], 1)]
+    return with_road_network(dict(nodes=nodes, vehicles=vehicles, input_source="independent"),
+                             dict(edges=edges, coordinates=coordinates), include_geometry=True)
+
+
+def dashboard(scenario, geometry=None, *, sample=False):
+    vehicles = {v["id"]: v for v in scenario["vehicles"]}
+    plans = []
+    for objective in ("driving_time", "vehicle_cost"):
+        plan = build_plan(scenario | {"objective": objective}, road_geometry=geometry)
+        costs = [route_vehicle_cost(r, vehicles[r["vehicle_id"]])["total"] for r in plan["routes"]]
+        plans.append({"plan": plan, "costs": costs})
+    data = json.dumps({"sample": sample, "plans": plans}, ensure_ascii=False)
+    template = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
+    return template.replace("__SCM_DATA__", data.replace("<", r"\u003c")).encode()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--scenario", type=Path, help="Independent JSON scenario with vehicle costs")
+    parser.add_argument("--road-network", type=Path)
+    parser.add_argument("--port", type=int, default=8765)
+    parser.add_argument("--html", type=Path, help="Write a standalone snapshot instead of serving")
+    args = parser.parse_args()
+    if args.road_network and not args.scenario:
+        parser.error("--road-network requires --scenario")
+    if args.scenario:
+        scenario = json.loads(args.scenario.read_text(encoding="utf-8"))
+        geometry = None
+        if args.road_network:
+            network = json.loads(args.road_network.read_text(encoding="utf-8"))
+            scenario, geometry = with_road_network(scenario, network, include_geometry=True)
+    else:
+        scenario, geometry = demo()
+    page = dashboard(scenario, geometry, sample=not args.scenario)
+    if args.html:
+        with args.html.open("xb") as output:
+            output.write(page)
+        return
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/":
+                self.send_error(404)
+                return
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(page)))
+            self.end_headers()
+            self.wfile.write(page)
+
+    with HTTPServer(("127.0.0.1", args.port), Handler) as server:
+        print(f"http://127.0.0.1:{server.server_port}/", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

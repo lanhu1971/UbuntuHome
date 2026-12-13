@@ -4,6 +4,16 @@
 
 This prototype finds delivery routes that respect vehicle capacity and delivery windows. It can compare routes optimized for road distance and driving time.
 
+## STEP 6 · Local web preview (v1.0.0)
+
+From the repository root with dependencies installed, run the command below and open [SCM Console](http://127.0.0.1:8765/) after the URL appears. The two solves take about 20 seconds. Stop with Ctrl+C.
+
+```bash
+python -m src.web
+```
+
+Switch between time and vehicle cost, select a vehicle to filter its route and stops, or download the selected plan as JSON. The default uses a synthetic street grid with 12 customers and 4 vehicles. No DB or map API is required. Use `--scenario tests/fixtures/delivery_objective_comparison.json` for a costed scenario, optionally with a matching `--road-network`. Use `--html /tmp/scm-preview.html` to create a standalone file at a new path. It contains both plans and stop coordinates.
+
 ## Development environment
 
 | Item | Verified value |

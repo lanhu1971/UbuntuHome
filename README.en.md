@@ -20,6 +20,10 @@ Switch between time and vehicle cost, select a vehicle to filter its route and s
 
 Select [Facility location](http://127.0.0.1:8765/#facility-en) to switch between capacitated location and P-Median. Select an open site to filter customers, or download the full model result as JSON. The independent demo has five candidates and twelve customers. Change P-Median's site count from 1 to 5. For custom input, run `python -m src.web --facility tests/fixtures/facility_scenario.json`. Include coordinates, capacity, fixed costs, demands, the full unit transport cost matrix and `p`. Only the supplied `p` is solved for custom inputs.
 
+### Two-echelon facility location
+
+Open [Two-echelon](http://127.0.0.1:8765/#network-en) to see factory → DC → customer flows, site decisions, costs and shipment quantities. Filter details by DC, hide closed sites or download the complete result. The default example uses `tests/fixtures/two_echelon_scenario.json`. Supply another file of the same format with `python -m src.web --two-echelon path/to/scenario.json`. This tab is independent of the routing and single-stage inputs.
+
 ## Development environment
 
 | Item | Verified value |

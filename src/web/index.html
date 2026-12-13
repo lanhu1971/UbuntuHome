@@ -58,9 +58,17 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 #siteList{overflow:auto;max-height:430px}
 #facilityStatus{margin-top:6px}
 #facilityLegend{padding:12px 18px}
+#flow{display:block;width:100%;min-width:680px}
+#flow text{font-size:15px;text-anchor:middle;fill:#19334e}
+#flow .strong{font-size:17px;font-weight:700}
+#breakdown{padding:16px 18px}
+#breakdown .row{padding:10px 0}
+#networkView .workspace{grid-template-columns:minmax(0,2fr) minmax(285px,1fr)}
+@media(max-width:1050px){#networkView .workspace{grid-template-columns:1fr}}
+@media(max-width:540px){nav{gap:10px;flex-wrap:wrap;font-size:12px}}
 </style>
 <header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
-<nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a></nav>
+<nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a><a id="networkLink" data-en="Two-echelon">二段階拠点配置</a></nav>
 <main class="wrap" id="vrpView">
 <div class="row"><div><h1 data-en="Delivery plan">配送計画</h1><p class="muted" id="source"></p></div>
 <div class="controls"><button id="time" data-en="Driving time">走行時間重視</button><button id="cost" data-en="Vehicle cost">車両費用重視</button><button id="save" data-en="↓ Download JSON">↓ 計画 JSON</button></div></div>
@@ -97,9 +105,27 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <tbody id="assignmentRows"></tbody></table></div></section>
 <footer class="muted" id="facilityNote"></footer>
 </main>
+<main class="wrap" id="networkView" hidden>
+<div class="row"><div><h1 data-en="Two-echelon facility location">二段階拠点配置</h1>
+<p class="muted" id="networkStatus"></p></div>
+<button id="networkSave" data-en="↓ Result JSON">↓ 結果 JSON</button></div>
+<div class="cards" id="networkMetrics"></div>
+<div class="workspace">
+<section><div class="section"><h2 data-en="Shipment flows">出荷フロー</h2>
+<label><input type="checkbox" id="hideClosed"> <span data-en="Hide closed sites">未開設拠点を隠す</span></label></div>
+<div class="scroll"><svg id="flow" role="img"></svg></div></section>
+<section><div class="section"><h2 data-en="Cost breakdown">費用内訳</h2><span class="tag">SCIP · MILP</span></div>
+<div id="breakdown"></div></section></div>
+<section><div class="section"><h2 data-en="Shipment details">区間別出荷明細</h2>
+<label>DC　<select id="dcFilter"></select></label></div>
+<div class="scroll"><table><thead><tr><th data-en="From">出荷元</th><th data-en="To">出荷先</th>
+<th data-en="Quantity">出荷量</th><th data-en="Unit cost">輸送単価</th><th data-en="Transport cost">輸送費</th></tr></thead>
+<tbody id="legs"></tbody></table></div></section>
+<footer class="muted" data-en="Line width represents quantity. The DC filter affects shipment details only. This example is independent of the delivery plan.">線の太さは出荷量を表します。DC の絞り込みは明細のみが対象です。配送計画とは独立したモデルです。</footer>
+</main>
 <script id="data" type="application/json">__SCM_DATA__</script>
 <script>
-const {sample,plans,facility}=JSON.parse(document.querySelector('#data').textContent);
+const {sample,plans,facility,networkModel}=JSON.parse(document.querySelector('#data').textContent);
 const $=id=>document.getElementById(id);
 const colors=['#1a60c4','#078774','#8653ca','#e26922','#a53e64'];
 const color=i=>colors[i%colors.length];
@@ -114,21 +140,25 @@ const staticText=Array.from(document.querySelectorAll('[data-en]'),el=>[el,el.te
 function changeLanguage(){
   english=location.hash.endsWith('en');
   const sites=location.hash.startsWith('#facility');
-  $('vrpView').hidden=sites;
+  const network=location.hash.startsWith('#network');
+  $('networkView').hidden=!network;
+  $('networkLink').href=tr('#network-ja','#network-en');
+  $('networkLink').setAttribute('aria-current',network?'page':'false');
+  $('vrpView').hidden=sites||network;
   $('facilityView').hidden=!sites;
   $('vrpLink').href=tr('#ja','#en');
   $('facilityLink').href=tr('#facility-ja','#facility-en');
-  $('vrpLink').setAttribute('aria-current',sites?'false':'page');
+  $('vrpLink').setAttribute('aria-current',sites||network?'false':'page');
   $('facilityLink').setAttribute('aria-current',sites?'page':'false');
   document.documentElement.lang=tr('ja','en');
-  document.title=(sites?tr('拠点配置','Facility location'):tr('配送計画','Delivery plan'))+' | SCM Console';
-  $('language').href=(sites?'#facility-':'#')+tr('en','ja');
+  document.title=(network?tr('二段階拠点配置','Two-echelon facility location'):sites?tr('拠点配置','Facility location'):tr('配送計画','Delivery plan'))+' | SCM Console';
+  $('language').href=(network?'#network-':sites?'#facility-':'#')+tr('en','ja');
   $('language').textContent=tr('English','日本語');
   for(const [el,ja] of staticText)el.textContent=tr(ja,el.dataset.en);
   $('minus').setAttribute('aria-label',tr('縮小','Zoom out'));
   $('plus').setAttribute('aria-label',tr('拡大','Zoom in'));
   $('plot').setAttribute('aria-label',tr('配送先と車両別の訪問順','Stops numbered by visit order for each vehicle'));
-  if(sites)renderFacility();else render();
+  if(network)renderNetwork();else if(sites)renderFacility();else render();
 }
 const fmt=n=>n.toLocaleString('ja-JP');
 const clock=n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':');
@@ -229,6 +259,7 @@ function downloadJSON(data,name){
 };
 $('save').onclick=()=>downloadJSON(plans[current].plan,'plan-'+(current?'cost':'time')+'.json');
 __FACILITY_JS__
+__NETWORK_JS__
 window.addEventListener('hashchange',changeLanguage);
 changeLanguage();
 </script></html>

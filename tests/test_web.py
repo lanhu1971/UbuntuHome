@@ -53,3 +53,28 @@ class FacilityDashboardTests(unittest.TestCase):
         del data["customers"][0]["lon"]
         with self.assertRaisesRegex(ValueError, "coordinate"):
             alternatives(data)
+
+
+class NetworkDashboardTests(unittest.TestCase):
+    def test_reference_flows(self):
+        from src.web.__main__ import network_example
+
+        data = network_example()
+        result = data["result"]
+        self.assertTrue(data["sample"])
+        self.assertEqual(result["status"], "OPTIMAL")
+        self.assertAlmostEqual(result["total_cost"], 51)
+        for dc in result["open_distribution_centers"]:
+            totals = [sum(x["quantity"] for x in result[key] if x["dc_id"] == dc)
+                      for key in ("inbound", "outbound")]
+            self.assertAlmostEqual(*totals)
+
+    def test_custom_infeasible_network(self):
+        from src.web.__main__ import network_example
+
+        data = network_example()["input"]
+        for factory in data["factories"]:
+            factory["capacity"] = 1
+        model = network_example(data)
+        self.assertFalse(model["sample"])
+        self.assertEqual(model["result"], {"status": "INFEASIBLE"})

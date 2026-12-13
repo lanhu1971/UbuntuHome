@@ -2,7 +2,7 @@
 
 [日本語](ROADMAP.md) · English
 
-STEP 6 is underway. The [local web preview](README.en.md) covers route visualization, schedules, KPIs, plan comparison and single-stage facility location. Database administration, interactive scenario editing and AI integration remain pending.
+STEP 6 is underway. The [local web preview](README.en.md) covers route visualization, schedules, KPIs, plan comparison and single-stage and two-echelon facility location. Database administration, interactive scenario editing and AI integration remain pending.
 
 | Step | Goal | Scope |
 | --- | --- | --- |

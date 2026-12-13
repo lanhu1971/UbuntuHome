@@ -20,6 +20,10 @@ python -m src.web
 
 [拠点配置](http://127.0.0.1:8765/#facility-ja) で容量制約付きと P-Median を切り替えます。開設拠点を選ぶと担当顧客を絞り込めます。結果 JSON は選択モデルの全体を保存します。配送計画とは独立した合成例で、候補5拠点、顧客12件、P-Median の開設数は1～5です。独自入力は `python -m src.web --facility tests/fixtures/facility_scenario.json` の形式で、座標・容量・固定費・需要・全組み合わせの輸送単価・開設数 `p` を指定します。独自入力では指定した `p` だけを計算します。
 
+### 二段階拠点配置
+
+[二段階拠点配置](http://127.0.0.1:8765/#network-ja) では工場 → DC → 顧客の出荷フロー、開設判断、費用、出荷明細を確認できます。DC 別の絞り込み、未開設拠点の非表示、全体の結果 JSON 保存に対応します。既定の例は `tests/fixtures/two_echelon_scenario.json` です。同形式の独自入力は `python -m src.web --two-echelon path/to/scenario.json` で指定します。配送計画と単段階拠点配置の入力から独立しています。
+
 ## 開発環境
 
 | 項目 | 確認値 |

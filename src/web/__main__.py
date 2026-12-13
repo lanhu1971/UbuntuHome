@@ -6,6 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
 from .facilities import alternatives
+from ..FacLoca.scm_solver_examples import two_echelon_network
 from ..delivery.delivery_plan import build_plan, route_vehicle_cost, with_road_network
 
 
@@ -42,18 +43,28 @@ def demo():
                              dict(edges=edges, coordinates=coordinates), include_geometry=True)
 
 
-def dashboard(scenario, geometry=None, *, sample=False, facility=None):
+def network_example(data=None):
+    sample = data is None
+    if sample:
+        path = Path(__file__).resolve().parents[2] / "tests/fixtures/two_echelon_scenario.json"
+        data = json.loads(path.read_text(encoding="utf-8"))
+    return {"sample": sample, "input": data, "result": two_echelon_network(data)}
+
+
+def dashboard(scenario, geometry=None, *, sample=False, facility=None, network_model=None):
     vehicles = {v["id"]: v for v in scenario["vehicles"]}
     plans = []
     for objective in ("driving_time", "vehicle_cost"):
         plan = build_plan(scenario | {"objective": objective}, road_geometry=geometry)
         costs = [route_vehicle_cost(r, vehicles[r["vehicle_id"]])["total"] for r in plan["routes"]]
         plans.append({"plan": plan, "costs": costs})
-    payload = {"sample": sample, "plans": plans, "facility": alternatives(facility)}
+    payload = {"sample": sample, "plans": plans, "facility": alternatives(facility),
+               "networkModel": network_example(network_model)}
     data = json.dumps(payload, ensure_ascii=False)
     template = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
     module = Path(__file__).with_name("facility.js").read_text(encoding="utf-8")
     template = template.replace("__FACILITY_JS__", module)
+    template = template.replace("__NETWORK_JS__", Path(__file__).with_name("network.js").read_text(encoding="utf-8"))
     return template.replace("__SCM_DATA__", data.replace("<", r"\u003c")).encode()
 
 
@@ -62,6 +73,7 @@ def main():
     parser.add_argument("--scenario", type=Path, help="Independent JSON scenario with vehicle costs")
     parser.add_argument("--road-network", type=Path)
     parser.add_argument("--facility", type=Path, help="Facility location scenario with coordinates")
+    parser.add_argument("--two-echelon", type=Path, help="Factory, DC and customer scenario JSON")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--html", type=Path, help="Write a standalone snapshot instead of serving")
     args = parser.parse_args()
@@ -76,7 +88,8 @@ def main():
     else:
         scenario, geometry = demo()
     facility = json.loads(args.facility.read_text(encoding="utf-8")) if args.facility else None
-    page = dashboard(scenario, geometry, sample=not args.scenario, facility=facility)
+    model = json.loads(args.two_echelon.read_text(encoding="utf-8")) if args.two_echelon else None
+    page = dashboard(scenario, geometry, sample=not args.scenario, facility=facility, network_model=model)
     if args.html:
         with args.html.open("xb") as output:
             output.write(page)

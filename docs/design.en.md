@@ -10,6 +10,8 @@ The loopback server serves only the dashboard at `/`. At startup, solve the same
 
 The independent facility tab runs the single-stage CP-SAT models below at startup. The demo uses three cost units per grid step per demand unit. With total demand 42, the capacitated optimum opens West, North and East for 507 transport plus 380 fixed. P-Median at p=2 yields 567 transport only. Do not compare these totals as savings. The diagram connects customers to sites directly. Filtering leaves overall KPIs unchanged. No assignments are drawn for infeasible or unknown results.
 
+The two-echelon view runs the SCIP model below at startup. Check that DC1 receives and ships 6, DC2 receives and ships 4, customer a receives 6 + 1 and customer b receives 3. The four costs sum to 51. A DC filter changes only the detail rows. When no solution is available the view omits flows and displays no cost value.
+
 ## Route results and visualization
 
 - Each plan records its input source, solution status, and cost units. Each vehicle records stop order, total demand, capacity, and segment distances and times. Use identifiers because names can repeat.

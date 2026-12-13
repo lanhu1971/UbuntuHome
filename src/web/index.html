@@ -11,7 +11,7 @@ header{background:#102640;color:white}
 .row,header .wrap,.section{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 header .wrap{min-height:64px}
 .brand{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:700}
-header small{color:#bdd2e9;letter-spacing:.7px}
+header a{color:white;text-decoration:none;border:1px solid #7591ab;padding:5px 10px;border-radius:6px}header small{color:#bdd2e9;letter-spacing:.7px}
 h1,h2,p{margin:0}h1{font-size:26px}h2{font-size:17px}
 main{padding:24px 0 42px}
 button,select{cursor:pointer;font:inherit;color:inherit;padding:9px 16px;background:white;border:1px solid #d6dfeb;border-radius:8px;font-weight:600}
@@ -50,21 +50,21 @@ footer{padding:14px 0}
 @media(max-width:900px){.workspace{grid-template-columns:1fr}.cards{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:520px){.wrap{width:94%}.value{font-size:23px}article{padding:12px}.cards{gap:8px}button,select{font-size:13px;padding:8px 10px}header small{font-size:10px}h1{font-size:22px}.brand{font-size:16px}}
 </style>
-<header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><small>LOCAL　/　v1.0.0 PREVIEW</small></div></header>
+<header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
 <main class="wrap">
-<div class="row"><div><h1>配送計画</h1><p class="muted" id="source"></p></div>
-<div class="controls"><button id="time">走行時間重視</button><button id="cost">車両費用重視</button><button id="save">↓ 計画 JSON</button></div></div>
+<div class="row"><div><h1 data-en="Delivery plan">配送計画</h1><p class="muted" id="source"></p></div>
+<div class="controls"><button id="time" data-en="Driving time">走行時間重視</button><button id="cost" data-en="Vehicle cost">車両費用重視</button><button id="save" data-en="↓ Download JSON">↓ 計画 JSON</button></div></div>
 <div class="cards" id="metrics"></div>
 <div class="workspace">
-<section><div class="section"><h2>配送ルート</h2><div class="controls"><button id="minus" aria-label="縮小">−</button><button id="reset">全体</button><button id="plus" aria-label="拡大">＋</button></div></div>
+<section><div class="section"><h2 data-en="Delivery routes">配送ルート</h2><div class="controls"><button id="minus" aria-label="縮小">−</button><button id="reset" data-en="Fit">全体</button><button id="plus" aria-label="拡大">＋</button></div></div>
 <svg id="plot" viewBox="0 0 800 420" role="img" aria-label="配送先と車両別の訪問順"></svg>
 <div id="legend"></div></section>
-<section><div class="section"><h2>車両別の配車状況</h2><button id="all">全車両</button></div><div id="list"></div></section>
+<section><div class="section"><h2 data-en="Fleet assignments">車両別の配車状況</h2><button id="all" data-en="All vehicles">全車両</button></div><div id="list"></div></section>
 </div>
-<section id="schedule"><div class="section"><h2>訪問スケジュール</h2><span id="scope" class="tag"></span></div>
-<div class="scroll"><table><thead><tr><th>車両</th><th>訪問先</th><th>順番</th><th>到着</th><th>待機</th><th>作業開始</th><th>終了</th><th>需要</th></tr></thead><tbody id="stops"></tbody></table></div></section>
-<section><div class="section"><h2>計画比較</h2><span class="muted">全車両 ・ 同一の車両単価で集計</span></div>
-<div class="scroll"><table><thead><tr><th>目的関数</th><th>稼働台数</th><th>総距離</th><th>走行時間</th><th>待機時間</th><th>車両費用</th></tr></thead><tbody id="comparison"></tbody></table></div></section>
+<section id="schedule"><div class="section"><h2 data-en="Stop schedule">訪問スケジュール</h2><span id="scope" class="tag"></span></div>
+<div class="scroll"><table><thead><tr><th data-en="Vehicle">車両</th><th data-en="Location">訪問先</th><th data-en="Order">順番</th><th data-en="Arrival">到着</th><th data-en="Wait">待機</th><th data-en="Service start">作業開始</th><th data-en="End">終了</th><th data-en="Demand">需要</th></tr></thead><tbody id="stops"></tbody></table></div></section>
+<section><div class="section"><h2 data-en="Plan comparison">計画比較</h2><span class="muted" data-en="Entire fleet · Same vehicle rates for both plans">全車両 ・ 同一の車両単価で集計</span></div>
+<div class="scroll"><table><thead><tr><th data-en="Objective">目的関数</th><th data-en="Active vehicles">稼働台数</th><th data-en="Distance">総距離</th><th data-en="Driving time">走行時間</th><th data-en="Waiting time">待機時間</th><th data-en="Vehicle cost">車両費用</th></tr></thead><tbody id="comparison"></tbody></table></div></section>
 <footer class="muted" id="note"></footer>
 </main>
 <script id="data" type="application/json">__SCM_DATA__</script>
@@ -73,13 +73,32 @@ const {sample,plans}=JSON.parse(document.querySelector('#data').textContent);
 const $=id=>document.getElementById(id);
 const colors=['#1a60c4','#078774','#8653ca','#e26922','#a53e64'];
 const color=i=>colors[i%colors.length];
-const labels=['走行時間重視','車両費用重視'];
+const locations=['Central DC','West Store','NW Depot','North Port','South Market','North Store',
+  'East DC','East Store','SE Depot','South Store','West Park','NE Store','Central Market'];
+let english=false;
+const tr=(ja,en)=>english?en:ja;
+const vehicleName=r=>sample&&english?'Vehicle '+String(r.vehicle_id).padStart(2,'0'):r.name;
+const stopName=s=>sample&&english?locations[s.node_id-1]:s.name;
+const deliveries=n=>n+tr(' 件',n===1?' stop':' stops');
+const staticText=Array.from(document.querySelectorAll('[data-en]'),el=>[el,el.textContent]);
+function changeLanguage(){
+  english=location.hash==='#en';
+  document.documentElement.lang=tr('ja','en');
+  document.title=tr('配送計画','Delivery plan')+' | SCM Console';
+  $('language').href=tr('#en','#ja');
+  $('language').textContent=tr('English','日本語');
+  for(const [el,ja] of staticText)el.textContent=tr(ja,el.dataset.en);
+  $('minus').setAttribute('aria-label',tr('縮小','Zoom out'));
+  $('plus').setAttribute('aria-label',tr('拡大','Zoom in'));
+  $('plot').setAttribute('aria-label',tr('配送先と車両別の訪問順','Stops numbered by visit order for each vehicle'));
+  render();
+}
 const fmt=n=>n.toLocaleString('ja-JP');
 const clock=n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':');
 const sum=ns=>ns.reduce((a,b)=>a+b,0);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 let current=0,focusIndex=-1,zoom=1;
-const unit=sample?'円':'費用単位';
+
 function totals({plan,costs}){
   const routes=plan.routes;
   return {active:routes.filter(r=>r.stops.length>2||r.distance_m>0).length,
@@ -90,35 +109,39 @@ function totals({plan,costs}){
 }
 const stats=plans.map(totals);
 function render(){
+  const unit=sample?tr('円','JPY'):tr('費用単位','cost units');
+  const minutes=tr(' 分',' min');
+  const labels=[$('time').textContent,$('cost').textContent];
   const {plan,costs}=plans[current],routes=plan.routes,t=stats[current];
-  $('source').textContent=(sample?'合成データ ・ 中央配送センター':'指定シナリオ')+'　/　実行可能解（最適性未証明）';
+  $('source').textContent=(sample?tr('合成データ ・ 中央配送センター','Demo data · Central DC'):tr('指定シナリオ','Custom scenario'))+
+    tr('　/　実行可能解（最適性未証明）',' / Feasible plan · Optimality not proven');
   ['time','cost'].forEach((id,i)=>$(id).setAttribute('aria-pressed',i===current));
-  $('metrics').innerHTML=[['総走行距離',t.km,'km'],['総走行時間',t.min,'分'],
-    ['車両費用',fmt(t.cost),unit],['稼働車両',t.active,'/ '+routes.length+' 台']].map(
+  $('metrics').innerHTML=[[tr('総走行距離','Total distance'),t.km,'km'],[tr('総走行時間','Driving time'),t.min,minutes.trim()],
+    [tr('車両費用','Vehicle cost'),fmt(t.cost),unit],[tr('稼働車両','Active vehicles'),t.active,'/ '+routes.length+tr(' 台','')]].map(
     ([label,n,u])=>'<article><div class="muted">'+label+'</div><div class="value">'+n+'<small>'+u+'</small></div></article>').join('');
   $('list').replaceChildren();
   const stops=[],legend=[];
   routes.forEach((r,i)=>{
-    const c=color(i),name=esc(r.name),count=r.stops.length-2;
+    const c=color(i),name=esc(vehicleName(r)),count=r.stops.length-2;
     const item=document.createElement('button');
     item.className='vehicle'+(focusIndex===i?' selected':'');
     item.style.setProperty('--c',c);
-    item.innerHTML='<div class="row"><span><i class="dot"></i>'+name+'</span><span>'+count+' 件</span></div>'+
-      '<div class="line"><small>'+(r.distance_m/1000).toFixed(2)+' km　'+r.driving_min+' 分　'+fmt(costs[i])+' '+unit+'</small></div>'+
-      '<div class="line"><small>積載 '+r.load+' / '+r.capacity+'</small><div class="track"><div style="width:'+(r.capacity?100*r.load/r.capacity:0)+'%"></div></div></div>';
+    item.innerHTML='<div class="row"><span><i class="dot"></i>'+name+'</span><span>'+deliveries(count)+'</span></div>'+
+      '<div class="line"><small>'+(r.distance_m/1000).toFixed(2)+' km　'+r.driving_min+minutes+'　'+fmt(costs[i])+' '+unit+'</small></div>'+
+      '<div class="line"><small>'+tr('積載 ','Load ')+r.load+' / '+r.capacity+'</small><div class="track"><div style="width:'+(r.capacity?100*r.load/r.capacity:0)+'%"></div></div></div>';
     item.onclick=()=>{focusIndex=focusIndex===i?-1:i;zoom=1;render()};
     $('list').append(item);
     if(focusIndex>=0&&focusIndex!==i)return;
     if(count||r.distance_m)legend.push('<span><i class="dot" style="--c:'+c+'"></i>'+name+'</span>');
-    r.stops.forEach((s,j)=>stops.push('<tr><td><i class="dot" style="--c:'+c+'"></i>'+name+'</td><td>'+esc(s.name)+'</td><td>'+
-      (j===0?'出発':j===r.stops.length-1?'帰着':j)+'</td><td>'+clock(s.arrival_min)+'</td><td>'+s.wait_min+' 分</td><td>'+
+    r.stops.forEach((s,j)=>stops.push('<tr><td><i class="dot" style="--c:'+c+'"></i>'+name+'</td><td>'+esc(stopName(s))+'</td><td>'+
+      (j===0?tr('出発','Start'):j===r.stops.length-1?tr('帰着','End'):j)+'</td><td>'+clock(s.arrival_min)+'</td><td>'+s.wait_min+minutes+'</td><td>'+
       clock(s.start_min)+'</td><td>'+clock(s.end_min)+'</td><td>'+s.demand+'</td></tr>'));
   });
-  $('scope').textContent=focusIndex<0?'全車両 ・ '+t.count+' 件':routes[focusIndex].name;
-  $('legend').innerHTML=legend.join('')+'<small>◆ 拠点 ・ 数字は訪問順</small>';
+  $('scope').textContent=focusIndex<0?tr('全車両 ・ ','All vehicles · ')+deliveries(t.count):vehicleName(routes[focusIndex]);
+  $('legend').innerHTML=legend.join('')+'<small>◆ '+tr('拠点 ・ 数字は訪問順','Depot · Numbers show visit order')+'</small>';
   $('stops').innerHTML=stops.join('');
-  $('comparison').innerHTML=stats.map((v,i)=>'<tr class="'+(i===current?'active':'')+'"><td>'+labels[i]+'</td><td>'+v.active+' 台</td><td>'+v.km+' km</td><td>'+v.min+' 分</td><td>'+v.wait+' 分</td><td>'+fmt(v.cost)+' '+unit+'</td></tr>').join('');
-  $('note').textContent=(sample?'架空の道路網を使ったデモです。':routes[0].road_segments?'指定道路網の経路です。':'地点間を直線で結んだ略図です。')+' '+(plan.road_attribution||'');
+  $('comparison').innerHTML=stats.map((v,i)=>'<tr class="'+(i===current?'active':'')+'"><td>'+labels[i]+'</td><td>'+v.active+tr(' 台','')+'</td><td>'+v.km+' km</td><td>'+v.min+minutes+'</td><td>'+v.wait+minutes+'</td><td>'+fmt(v.cost)+' '+unit+'</td></tr>').join('');
+  $('note').textContent=(sample?tr('架空の道路網を使ったデモです。','Demo using a synthetic road network.'):routes[0].road_segments?tr('指定道路網の経路です。','Routes follow the supplied road network.'):tr('地点間を直線で結んだ略図です。','Straight lines connect stops in this schematic.'))+' '+(plan.road_attribution||'');
   draw();
 }
 function draw(){
@@ -149,8 +172,8 @@ function draw(){
       const [x,y]=project(xy(s)),depot=!j||j===r.stops.length-1;
       const marker=depot?'<rect x="-12" y="-12" width="24" height="24" transform="rotate(45)" fill="#102640" stroke="white" stroke-width="3"/>':
         '<circle r="14" fill="'+color(r.i)+'" stroke="white" stroke-width="3"/><text class="number" y="5">'+j+'</text>';
-      pins.set(s.node_id,'<g transform="translate('+x+' '+y+')"><title>'+esc(s.name)+'</title>'+marker+
-        '<text text-anchor="middle" y="-21" fill="#203b52" font-size="13">'+esc(s.name)+'</text></g>');
+      pins.set(s.node_id,'<g transform="translate('+x+' '+y+')"><title>'+esc(stopName(s))+'</title>'+marker+
+        '<text text-anchor="middle" y="-21" fill="#203b52" font-size="13">'+esc(stopName(s))+'</text></g>');
     });
   }
   $('plot').innerHTML=parts.join('')+[...pins.values()].join('');
@@ -167,5 +190,6 @@ $('save').onclick=()=>{
   a.href=URL.createObjectURL(new Blob([JSON.stringify(plans[current].plan,null,2)],{type:'application/json'}));
   a.download='plan-'+(current?'cost':'time')+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 };
-render();
+window.addEventListener('hashchange',changeLanguage);
+changeLanguage();
 </script></html>

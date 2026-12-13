@@ -12,6 +12,8 @@ From the repository root with dependencies installed, run the command below and 
 python -m src.web
 ```
 
+Open [English](http://127.0.0.1:8765/#en) or [日本語](http://127.0.0.1:8765/#ja). The language switch at the top right keeps the selected plan and vehicle. Custom names and downloaded JSON stay in their original language.
+
 Switch between time and vehicle cost, select a vehicle to filter its route and stops, or download the selected plan as JSON. The default uses a synthetic street grid with 12 customers and 4 vehicles. No DB or map API is required. Use `--scenario tests/fixtures/delivery_objective_comparison.json` for a costed scenario, optionally with a matching `--road-network`. Use `--html /tmp/scm-preview.html` to create a standalone file at a new path. It contains both plans and stop coordinates.
 
 ## Development environment

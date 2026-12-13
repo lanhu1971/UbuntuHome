@@ -12,6 +12,8 @@
 python -m src.web
 ```
 
+[日本語](http://127.0.0.1:8765/#ja) と [English](http://127.0.0.1:8765/#en) は画面右上で切り替えられます。計画と車両の選択は維持されます。独自の入力名と保存する JSON は翻訳しません。
+
 時間重視と費用重視を切り替え、車両を選択して経路と訪問表を絞り込めます。選択中の計画は JSON で保存できます。既定は配送先12件、車両4台の架空の道路網です。DB・地図 API は不要です。費用設定付きの入力例は `--scenario tests/fixtures/delivery_objective_comparison.json` です。対応する道路網があれば `--road-network` を併用できます。`--html /tmp/scm-preview.html` で新規パスに単体 HTML を作成できます。両案と訪問先の座標が含まれます。
 
 ## 開発環境

@@ -116,7 +116,7 @@ D & \text{otherwise}.
 
 The constraints enforce factory capacity, exact customer demand, DC flow conservation, and DC throughput linked to DC opening. $B_j$ is the effective DC capacity. Exact demand fulfillment bounds each DC's outbound flow by total demand $D$. Use the smaller of the specified capacity and $D$, or use $D$ when capacity is omitted. Multiple DCs can supply the same customer.
 
-The implementation also bounds each leg by $x_{ij}\le\min(A_i,B_j)$ and $z_{jk}\le\min(B_j,d_k)$, as implied by the model. Binary openings and continuous flows make this a mixed-integer linear program (MILP). [OR-Tools SCIP implementation](../src/FacLoca/scm_solver_examples.py)
+The implementation limits factory-to-DC shipments to $x_{ij}\le\min(A_i,B_j)$ and DC-to-customer shipments to $z_{jk}\le\min(B_j,d_k)$, as implied by the model. Binary openings and continuous flows make this a mixed-integer linear program (MILP). [OR-Tools SCIP implementation](../src/FacLoca/scm_solver_examples.py)
 
 Input JSON includes `factories` (`id`, `capacity`, `fixed_cost`), `distribution_centers` (`id`, optional `capacity`, `fixed_cost`), `customers` (`id`, `demand`), and complete `inbound_unit_cost` and `outbound_unit_cost` matrices. The solver reports open and closed factories and DCs, leg quantities, and cost breakdown. In the Excel reference, C34 is total cost, C35–C38 are the four cost components, D19:D24 and D28:D30 are opening flags, and J19:L24 and J28:L30 are flow variables.
 

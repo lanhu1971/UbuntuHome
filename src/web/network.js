@@ -51,6 +51,7 @@ function renderNetwork(){
     color(i)+';width:'+(r.total_cost?100*n/r.total_cost:0)+'%"></div></div>').join('');
   drawFlow();
   renderLegs();
+  syncMap('flow');
 }
 
 function drawFlow(){

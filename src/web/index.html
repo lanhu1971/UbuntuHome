@@ -66,6 +66,15 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 #networkView .workspace{grid-template-columns:minmax(0,2fr) minmax(285px,1fr)}
 @media(max-width:1050px){#networkView .workspace{grid-template-columns:1fr}}
 @media(max-width:540px){nav{gap:10px;flex-wrap:wrap;font-size:12px}}
+.geo{height:430px;isolation:isolate;background:#edf2f6}
+.mapbar{display:flex;align-items:center;gap:8px;padding:8px 14px;flex-wrap:wrap}
+.mapbar button{font-size:13px;padding:6px 10px}
+.mapbar small{flex:1;min-width:140px;font-size:12px}
+.geo .leaflet-tile{opacity:.78}
+.geo .leaflet-tooltip{font:600 12px system-ui;border:none;padding:2px 5px}
+.geo .leaflet-tooltip.qty{color:white;background:#172b44;border-radius:6px}
+.geo .leaflet-tooltip.qty:before{display:none}
+.geo .marker{display:grid;place-items:center;color:white;border:2px solid white;border-radius:50%;font-weight:bold;box-shadow:0 1px 4px #1236}
 </style>
 <header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
 <nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a><a id="networkLink" data-en="Two-echelon">二段階拠点配置</a></nav>
@@ -244,6 +253,7 @@ function draw(){
     });
   }
   $('plot').innerHTML=parts.join('')+[...pins.values()].join('');
+  syncMap('plot');
 }
 function reset(){focusIndex=-1;zoom=1;render()}
 $('time').onclick=()=>{current=0;reset()};
@@ -260,6 +270,7 @@ function downloadJSON(data,name){
 $('save').onclick=()=>downloadJSON(plans[current].plan,'plan-'+(current?'cost':'time')+'.json');
 __FACILITY_JS__
 __NETWORK_JS__
+__MAPS_JS__
 window.addEventListener('hashchange',changeLanguage);
 changeLanguage();
 </script></html>

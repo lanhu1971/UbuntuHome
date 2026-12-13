@@ -78,6 +78,7 @@ function renderFacility(){
     '</td><td>'+fmt(a.demand)+'</td><td>'+fmt(a.transport_cost/a.demand)+'</td><td>'+
     fmt(a.transport_cost)+'</td></tr>').join('');
   drawAllocations(open,records,solved);
+  syncMap('allocation');
 }
 
 function drawAllocations(open,records,solved){

@@ -64,7 +64,10 @@ def dashboard(scenario, geometry=None, *, sample=False, facility=None, network_m
     template = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
     module = Path(__file__).with_name("facility.js").read_text(encoding="utf-8")
     template = template.replace("__FACILITY_JS__", module)
-    template = template.replace("__NETWORK_JS__", Path(__file__).with_name("network.js").read_text(encoding="utf-8"))
+    network_js = Path(__file__).with_name("network.js").read_text(encoding="utf-8")
+    template = template.replace("__NETWORK_JS__", network_js)
+    maps = Path(__file__).with_name("maps.js").read_text(encoding="utf-8")
+    template = template.replace("__MAPS_JS__", maps)
     return template.replace("__SCM_DATA__", data.replace("<", r"\u003c")).encode()
 
 
@@ -95,17 +98,25 @@ def main():
             output.write(page)
         return
 
+    leaflet = Path(__file__).with_name("vendor") / "leaflet"
+    assets = {
+        "/": ("text/html", page),
+        "/leaflet.js": ("text/javascript", (leaflet / "leaflet.js").read_bytes()),
+        "/leaflet.css": ("text/css", (leaflet / "leaflet.css").read_bytes()),
+    }
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path != "/":
+            if self.path not in assets:
                 self.send_error(404)
                 return
+            mime, content = assets[self.path]
             self.send_response(200)
-            self.send_header("Content-Type", "text/html; charset=utf-8")
+            self.send_header("Content-Type", mime + "; charset=utf-8")
             self.send_header("Cache-Control", "no-store")
-            self.send_header("Content-Length", str(len(page)))
+            self.send_header("Content-Length", str(len(content)))
             self.end_headers()
-            self.wfile.write(page)
+            self.wfile.write(content)
 
     with HTTPServer(("127.0.0.1", args.port), Handler) as server:
         print(f"http://127.0.0.1:{server.server_port}/", flush=True)

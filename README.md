@@ -16,6 +16,10 @@ python -m src.web
 
 時間重視と費用重視を切り替え、車両を選択して経路と訪問表を絞り込めます。選択中の計画は JSON で保存できます。既定は配送先12件、車両4台の架空の道路網です。DB・地図 API は不要です。費用設定付きの入力例は `--scenario tests/fixtures/delivery_objective_comparison.json` です。対応する道路網があれば `--road-network` を併用できます。`--html /tmp/scm-preview.html` で新規パスに単体 HTML を作成できます。両案と訪問先の座標が含まれます。
 
+### OpenStreetMap 背景地図
+
+ローカルサーバーで各図の上にある **OpenStreetMap** を選ぶと、地図を拡大・縮小・移動できます。初期表示の模式図と単体 HTML はオフラインで利用できます。地図を選択すると [OSM タイルサーバー](https://operations.osmfoundation.org/policies/tiles/) に表示範囲が伝わります。計画や名称は送信しません。デモは大阪周辺の仮位置です。割り当て線と出荷線は担当関係や物量を表します。独自の二段階入力では全工場・DC・顧客に WGS 84 の `lon`（経度）と `lat`（緯度）を数値で指定してください。座標がない場合は模式図を使えます。[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)
+
 ### 拠点配置
 
 [拠点配置](http://127.0.0.1:8765/#facility-ja) で容量制約付きと P-Median を切り替えます。開設拠点を選ぶと担当顧客を絞り込めます。結果 JSON は選択モデルの全体を保存します。配送計画とは独立した合成例で、候補5拠点、顧客12件、P-Median の開設数は1～5です。独自入力は `python -m src.web --facility tests/fixtures/facility_scenario.json` の形式で、座標・容量・固定費・需要・全組み合わせの輸送単価・開設数 `p` を指定します。独自入力では指定した `p` だけを計算します。

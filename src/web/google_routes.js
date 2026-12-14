@@ -44,6 +44,39 @@ function renderVisitNames(){
   }
 }
 
+// Keep the objective and vehicle in the local fragment, never the key or stop names.
+function openTripView(){
+  const match=location.hash.match(/^#trip-([01])-(\d+)-(ja|en)$/);
+  const route=match&&plans[+match[1]].plan.routes[+match[2]];
+  const wasTrip=document.body.classList.contains('tripView');
+  document.body.classList.toggle('tripView',!!route);
+  if(!route){
+    if(wasTrip){
+      focusIndex=-1;
+      mapViews.get('plot').off.click();
+    }
+    return false;
+  }
+  current=+match[1];
+  focusIndex=+match[2];
+  $('language').href=location.hash.slice(0,-2)+tr('en','ja');
+  document.title=vehicleName(route)+' | SCM Console';
+  $('tripTitle').textContent=vehicleName(route)+' · '+(route.distance_m/1000).toFixed(2)+' km';
+  const list=$('tripStops');
+  list.replaceChildren();
+  route.stops.forEach((s,index)=>{
+    const item=document.createElement('li');
+    const time=document.createElement('small');
+    const action=index===0?tr('出発','Start'):index===route.stops.length-1?tr('帰着','Return'):tr('到着','Arrival');
+    time.textContent=action+' '+clock(index===0?s.end_min:s.arrival_min);
+    item.append(visitLabel(route,index),time);
+    list.append(item);
+  });
+  render();
+  if(!mapViews.get('plot').google)$('googleBackground').click();
+  return true;
+}
+
 function showGoogleRoutes(){
   const trips=visibleTrips(),{plan,kml}=plans[current];
   $('googleScope').textContent=$(current?'cost':'time').textContent+(sample?tr(' ・ 合成データ（実走行用ではありません）',' · Demo only, not for navigation'):'');
@@ -58,6 +91,12 @@ function showGoogleRoutes(){
     name.style.color=color(i);
     const links=document.createElement('div');
     links.className='tripParts';
+    const named=document.createElement('a');
+    named.href='#trip-'+current+'-'+i+tr('-ja','-en');
+    named.target='_blank';
+    named.rel='noopener';
+    named.className='namedTrip';
+    named.textContent=tr('道順を開く（拠点・配送先名付き） ↗','Open directions with stop names ↗');
     const parts=directions(route.stops);
     parts.forEach(({url,first,last},j)=>{
       const link=document.createElement('a');
@@ -66,7 +105,7 @@ function showGoogleRoutes(){
       link.rel='noopener noreferrer';
       const start=visitLabel(route,first),end=visitLabel(route,last);
       const number=parts.length>1?' '+(j+1)+' / '+parts.length:'';
-      link.textContent=tr('道順','Directions')+number+'　'+start+' → '+end+' ↗';
+      link.textContent=tr('Google で再検索','Recalculate in Google Maps')+number+'　'+start+' → '+end+' ↗';
       const part=document.createElement('div');
       part.append(link);
       const via=route.stops.slice(first+1,last).map((_,k)=>visitLabel(route,first+1+k));
@@ -86,7 +125,7 @@ function showGoogleRoutes(){
       a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     };
-    row.append(name,save,links);
+    row.append(name,named,save,links);
     list.append(row);
   }
   if(!trips.length)list.textContent=tr('選択した車両には配送経路がありません。','No trip for this vehicle.');

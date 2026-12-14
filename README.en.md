@@ -20,7 +20,8 @@ Switch between time and vehicle cost, select a vehicle to filter its route and s
 
 Choose **Google Maps** next to **Diagram** and **OpenStreetMap** to display planned routes directly on the delivery dashboard. **Directions & KML** opens the separate vehicle links and file downloads.
 
-- **Directions** opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started) without a key. It sends stop coordinates and recalculates the roads. Follow numbered links in order. The embedded map, directions list and KML prefix customer names with the visit number for that vehicle. D marks depots. Each link includes up to three intermediate stops. Google controls the location names in the new tab.
+- **Open directions with stop names** opens the entire vehicle trip in a separate SCM tab. The list shows the depot, numbered stops and scheduled times even when Google Maps is unavailable. The embedded map uses planned geometry and may incur charges.
+- **Recalculate in Google Maps** sends coordinates to [Google Maps](https://developers.google.com/maps/documentation/urls/get-started) in groups of up to three intermediate stops. Google chooses its own place names and roads.
 - **KML** saves the calculated geometry for one vehicle for import into My Maps. Missing road geometry falls back to straight lines.
 - For automatic loading on selection, set `GOOGLE_MAPS_BROWSER_KEY` in the local `.env` and restart the server. Restrict this dedicated browser key to Maps JavaScript API and `http://127.0.0.1:8765/*` (adjust for another port). The browser receives this key. The server never substitutes `GOOGLE_MAPS_API_KEY`. Manual entry is available without configuration. Map loads may incur charges. The diagram remains visible if loading fails.
 

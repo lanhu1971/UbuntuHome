@@ -90,6 +90,22 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 .tripParts>div{padding:10px 14px;border-radius:8px;background:#f2f6fb}
 .tripParts small{display:block;margin-top:4px}
 .tripLabel{background:#fffffff2;border-radius:4px;padding:2px 5px;box-shadow:0 1px 4px #10264033;max-width:150px;overflow:hidden;text-overflow:ellipsis}
+#googleDialog .namedTrip{background:#155fc4;color:white;padding:9px 12px;border-radius:8px;text-decoration:none}
+#tripPanel{display:none}
+.tripView #vrpView>.row,.tripView #metrics,.tripView #schedule,.tripView #vrpView>section,
+.tripView #vrpView .workspace>section,.tripView #visitNames,.tripView #googleRoutes{display:none}
+.tripView #vrpView .workspace{grid-template-columns:minmax(250px,310px) minmax(0,1fr);margin-top:0}
+.tripView #vrpView .workspace>section:first-child{display:block}
+.tripView #tripPanel{display:block;grid-column:1;grid-row:1;background:white;border-radius:12px;border:1px solid #dce4ee}
+#tripStops{list-style:none;padding:0;margin:0;max-height:65vh;overflow:auto}
+#tripStops li{padding:12px 18px;font-weight:600;border-bottom:1px solid #e6ebf2;overflow-wrap:anywhere}
+#tripStops small{display:block;font-weight:400}
+.tripView #googleCanvas{height:60vh}
+@media(max-width:800px){
+  .tripView #vrpView .workspace{grid-template-columns:1fr}
+  .tripView #tripPanel{grid-row:2}
+  .tripView #googleCanvas{height:44vh}
+}
 </style>
 <header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
 <nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a><a id="networkLink" data-en="Two-echelon">二段階拠点配置</a></nav>
@@ -112,12 +128,14 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <div class="row"><h2 id="googleTitle" data-en="Routes on Google Maps">Google マップで経路を表示</h2>
 <button id="closeGoogle" data-en="Close">閉じる</button></div>
 <p id="googleScope"></p>
-<p data-en="Directions open in a new tab. Google receives stop coordinates and recalculates roads. Links include up to three intermediate stops.">道順は別タブで開きます。訪問先の座標が Google に送られ、道路経路は再計算されます。各リンクの経由地は最大3件です。</p>
+<p data-en="Open directions for a labeled SCM map. Google map loads may incur charges. Recalculate sends coordinates to Google Maps, which chooses its own place names.">「道順を開く」は拠点・配送先名付きの SCM 地図です。Google 地図の読み込みには料金が発生する場合があります。「Google で再検索」は座標を Google に送り、Google 側の地名で表示します。</p>
 <div id="googleLinks"></div>
 <p class="muted"><span data-en="To keep the planned geometry without an API key, import the vehicle KML via Google Drive into ">計算済みの線をキーなしで表示するには、車両別 KML を Google ドライブ経由でインポートしてください。 </span><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/d/">Google My Maps</a></p>
 
 <p class="muted" id="googleCredit"></p>
 </dialog></section>
+<aside id="tripPanel"><div class="section"><h2 id="tripTitle"></h2></div>
+<ol id="tripStops"></ol></aside>
 <section><div class="section"><h2 data-en="Fleet assignments">車両別の配車状況</h2><button id="all" data-en="All vehicles">全車両</button></div><div id="list"></div></section>
 </div>
 <section id="schedule"><div class="section"><h2 data-en="Stop schedule">訪問スケジュール</h2><span id="scope" class="tag"></span></div>
@@ -199,6 +217,7 @@ function changeLanguage(){
   $('minus').setAttribute('aria-label',tr('縮小','Zoom out'));
   $('plus').setAttribute('aria-label',tr('拡大','Zoom in'));
   $('plot').setAttribute('aria-label',tr('配送先と車両別の訪問順','Stops numbered by visit order for each vehicle'));
+  if(openTripView())return;
   if(network)renderNetwork();else if(sites)renderFacility();else render();
 }
 const fmt=n=>n.toLocaleString('ja-JP');

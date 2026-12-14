@@ -16,6 +16,14 @@ python -m src.web
 
 時間重視と費用重視を切り替え、車両を選択して経路と訪問表を絞り込めます。選択中の計画は JSON で保存できます。既定は配送先12件、車両4台の架空の道路網です。DB・地図 API は不要です。費用設定付きの入力例は `--scenario tests/fixtures/delivery_objective_comparison.json` です。対応する道路網があれば `--road-network` を併用できます。`--html /tmp/scm-preview.html` で新規パスに単体 HTML を作成できます。両案と訪問先の座標が含まれます。
 
+### Google マップ
+
+配送ルート欄の **Google Maps** を押すと、選択車両または稼働中の全車両の経路を表示できます。
+
+- **道順** はキー不要で [Google マップ](https://developers.google.com/maps/documentation/urls/get-started) を開きます。訪問先の座標を送信し、Google が道路経路を再計算します。経由地は最大3件で、複数リンクの場合は番号順に開きます。
+- **KML** は計算済みの車両別経路をマイマップ用に保存します。道路形状がない区間は直線になります。
+- **この画面で計算済み経路を重ねる** では、Maps JavaScript API とこのサイトに制限した専用のブラウザキーを入力し、読み込みボタンを押します。地図の読み込みには料金が発生する場合があります。アプリはキーを永続保存しません。
+
 ### OpenStreetMap 背景地図
 
 ローカルサーバーで各図の上にある **OpenStreetMap** を選ぶと、地図を拡大・縮小・移動できます。初期表示の模式図と単体 HTML はオフラインで利用できます。地図を選択すると [OSM タイルサーバー](https://operations.osmfoundation.org/policies/tiles/) に表示範囲が伝わります。計画や名称は送信しません。デモは大阪周辺の仮位置です。割り当て線と出荷線は担当関係や物量を表します。独自の二段階入力では全工場・DC・顧客に WGS 84 の `lon`（経度）と `lat`（緯度）を数値で指定してください。座標がない場合は模式図を使えます。[© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)

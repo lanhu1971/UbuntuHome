@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 import unittest
+import xml.etree.ElementTree as ET
 
 from src.web.__main__ import dashboard, demo
 
@@ -24,6 +25,12 @@ class DashboardTests(unittest.TestCase):
         data = json.loads(html.split('type="application/json">')[1].split("</script>")[0])
         self.assertFalse(data["sample"])
         time, cost = data["plans"]
+        for record in data["plans"]:
+            for route, kml in zip(record["plan"]["routes"], record["kml"], strict=True):
+                xml = ET.fromstring(kml)
+                names = xml.findall(".//{*}Point/../{*}name")
+                self.assertEqual(len(names), len(route["stops"]))
+                self.assertTrue(all(route["name"] in n.text for n in names))
         self.assertEqual(sum(cost["costs"]), cost["plan"]["total_vehicle_cost"])
         self.assertGreater(sum(time["costs"]), sum(cost["costs"]))
         self.assertIn(name, [s["name"] for r in time["plan"]["routes"] for s in r["stops"]])

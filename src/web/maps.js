@@ -116,7 +116,7 @@ async function syncMap(id){
   off.setAttribute('aria-pressed',!view.active);
   box.hidden=!view.active;
   diagram.style.display=view.active?'none':'';
-  if(id==='plot')$('plus').parentElement.style.display=view.active?'none':'';
+  if(id==='plot')for(const key of ['plus','minus','reset'])$(key).hidden=view.active;
   hint.textContent=!data?tr('座標または解が不足しています','Missing coordinates or solution'):
     !view.active?tr('地図選択時に表示範囲を OSM に送信','Map tiles reveal the viewed area to OSM'):
     (data.demo?tr('仮の位置・実経路ではありません','Demo locations · Illustrative paths'):

@@ -2,12 +2,14 @@
 
 import argparse
 import json
+from io import BytesIO
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
+from ..delivery.kml import write_kml
 from .facilities import alternatives
 from ..FacLoca.scm_solver_examples import two_echelon_network
-from ..delivery.delivery_plan import build_plan, route_vehicle_cost, with_road_network
+from ..delivery.delivery_plan import build_plan, geojson_layers, route_vehicle_cost, with_road_network
 
 
 def demo():
@@ -51,13 +53,21 @@ def network_example(data=None):
     return {"sample": sample, "input": data, "result": two_echelon_network(data)}
 
 
+def route_kml(plan, route):
+    stream = BytesIO()
+    subset = plan | {"routes": [route]}
+    write_kml(stream, plan, *geojson_layers(subset))
+    return stream.getvalue().decode("utf-8")
+
+
 def dashboard(scenario, geometry=None, *, sample=False, facility=None, network_model=None):
     vehicles = {v["id"]: v for v in scenario["vehicles"]}
     plans = []
     for objective in ("driving_time", "vehicle_cost"):
         plan = build_plan(scenario | {"objective": objective}, road_geometry=geometry)
         costs = [route_vehicle_cost(r, vehicles[r["vehicle_id"]])["total"] for r in plan["routes"]]
-        plans.append({"plan": plan, "costs": costs})
+        plans.append({"plan": plan, "costs": costs,
+                      "kml": [route_kml(plan, route) for route in plan["routes"]]})
     payload = {"sample": sample, "plans": plans, "facility": alternatives(facility),
                "networkModel": network_example(network_model)}
     data = json.dumps(payload, ensure_ascii=False)
@@ -68,6 +78,8 @@ def dashboard(scenario, geometry=None, *, sample=False, facility=None, network_m
     template = template.replace("__NETWORK_JS__", network_js)
     maps = Path(__file__).with_name("maps.js").read_text(encoding="utf-8")
     template = template.replace("__MAPS_JS__", maps)
+    routes_js = Path(__file__).with_name("google_routes.js").read_text(encoding="utf-8")
+    template = template.replace("__GOOGLE_ROUTES_JS__", routes_js)
     return template.replace("__SCM_DATA__", data.replace("<", r"\u003c")).encode()
 
 

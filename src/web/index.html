@@ -75,6 +75,16 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 .geo .leaflet-tooltip.qty{color:white;background:#172b44;border-radius:6px}
 .geo .leaflet-tooltip.qty:before{display:none}
 .geo .marker{display:grid;place-items:center;color:white;border:2px solid white;border-radius:50%;font-weight:bold;box-shadow:0 1px 4px #1236}
+#googleDialog{width:min(860px,96%);max-height:92vh;border:0;border-radius:14px;color:inherit;padding:20px}
+#googleDialog::backdrop{background:#10264099}
+#googleDialog p,#googleDialog details{margin:12px 0}
+#googleDialog summary{cursor:pointer;font-weight:600}
+#googleDialog a{color:#155fc4;font-weight:600}
+#googleDialog input{padding:9px;max-width:100%}
+#googleCanvas{height:390px;margin-top:12px}
+#googleForm{margin-top:12px}
+.googleRow{border-top:1px solid #dae3eb;padding:12px 0}
+.googleRow .controls{align-items:center;gap:14px}
 </style>
 <header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
 <nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a><a id="networkLink" data-en="Two-echelon">二段階拠点配置</a></nav>
@@ -83,9 +93,24 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <div class="controls"><button id="time" data-en="Driving time">走行時間重視</button><button id="cost" data-en="Vehicle cost">車両費用重視</button><button id="save" data-en="↓ Download JSON">↓ 計画 JSON</button></div></div>
 <div class="cards" id="metrics"></div>
 <div class="workspace">
-<section><div class="section"><h2 data-en="Delivery routes">配送ルート</h2><div class="controls"><button id="minus" aria-label="縮小">−</button><button id="reset" data-en="Fit">全体</button><button id="plus" aria-label="拡大">＋</button></div></div>
+<section><div class="section"><h2 data-en="Delivery routes">配送ルート</h2><div class="controls"><button id="googleRoutes">Google Maps</button><button id="minus" aria-label="縮小">−</button><button id="reset" data-en="Fit">全体</button><button id="plus" aria-label="拡大">＋</button></div></div>
 <svg id="plot" viewBox="0 0 800 420" role="img" aria-label="配送先と車両別の訪問順"></svg>
-<div id="legend"></div></section>
+<div id="legend"></div>
+<dialog id="googleDialog" aria-labelledby="googleTitle">
+<div class="row"><h2 id="googleTitle" data-en="Routes on Google Maps">Google マップで経路を表示</h2>
+<button id="closeGoogle" data-en="Close">閉じる</button></div>
+<p id="googleScope"></p>
+<p data-en="Directions open in a new tab. Google receives stop coordinates and recalculates roads. Links include up to three intermediate stops.">道順は別タブで開きます。訪問先の座標が Google に送られ、道路経路は再計算されます。各リンクの経由地は最大3件です。</p>
+<div id="googleLinks"></div>
+<p class="muted"><span data-en="To keep the planned geometry without an API key, import the vehicle KML via Google Drive into ">計算済みの線をキーなしで表示するには、車両別 KML を Google ドライブ経由でインポートしてください。 </span><a target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/d/">Google My Maps</a></p>
+<details id="googlePreview"><summary data-en="Overlay planned routes here (Maps JavaScript API)">この画面で計算済み経路を重ねる（Maps JavaScript API）</summary>
+<p data-en="Loading Google Maps may incur charges. Use a browser key restricted to this site. The console does not save the key.">地図の読み込みには料金が発生する場合があります。このサイトに制限したブラウザ用キーを使用してください。キーは保存しません。</p>
+<form id="googleForm"><label>API key <input type="password" autocomplete="off" required></label>
+<button data-en="Load Google Maps">Google マップを読み込む</button></form>
+<p role="status" id="googleStatus"></p><div id="googleCanvas" hidden></div>
+</details>
+<p class="muted" id="googleCredit"></p>
+</dialog></section>
 <section><div class="section"><h2 data-en="Fleet assignments">車両別の配車状況</h2><button id="all" data-en="All vehicles">全車両</button></div><div id="list"></div></section>
 </div>
 <section id="schedule"><div class="section"><h2 data-en="Stop schedule">訪問スケジュール</h2><span id="scope" class="tag"></span></div>
@@ -219,6 +244,7 @@ function render(){
   $('comparison').innerHTML=stats.map((v,i)=>'<tr class="'+(i===current?'active':'')+'"><td>'+labels[i]+'</td><td>'+v.active+tr(' 台','')+'</td><td>'+v.km+' km</td><td>'+v.min+minutes+'</td><td>'+v.wait+minutes+'</td><td>'+fmt(v.cost)+' '+unit+'</td></tr>').join('');
   $('note').textContent=(sample?tr('架空の道路網を使ったデモです。','Demo using a synthetic road network.'):routes[0].road_segments?tr('指定道路網の経路です。','Routes follow the supplied road network.'):tr('地点間を直線で結んだ略図です。','Straight lines connect stops in this schematic.'))+' '+(plan.road_attribution||'');
   draw();
+  if($('googleDialog').open)showGoogleRoutes();
 }
 function draw(){
   const routes=plans[current].plan.routes;
@@ -271,6 +297,7 @@ $('save').onclick=()=>downloadJSON(plans[current].plan,'plan-'+(current?'cost':'
 __FACILITY_JS__
 __NETWORK_JS__
 __MAPS_JS__
+__GOOGLE_ROUTES_JS__
 window.addEventListener('hashchange',changeLanguage);
 changeLanguage();
 </script></html>

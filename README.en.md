@@ -16,6 +16,14 @@ Open [English](http://127.0.0.1:8765/#en) or [日本語](http://127.0.0.1:8765/#
 
 Switch between time and vehicle cost, select a vehicle to filter its route and stops, or download the selected plan as JSON. The default uses a synthetic street grid with 12 customers and 4 vehicles. No DB or map API is required. Use `--scenario tests/fixtures/delivery_objective_comparison.json` for a costed scenario, optionally with a matching `--road-network`. Use `--html /tmp/scm-preview.html` to create a standalone file at a new path. It contains both plans and stop coordinates.
 
+### Google Maps
+
+Choose **Google Maps** in Delivery routes for the selected vehicle or all active trips.
+
+- **Directions** opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started) without a key. It sends stop coordinates and recalculates the roads. Follow numbered links in order. Each has at most three intermediate stops.
+- **KML** saves the calculated geometry for one vehicle for import into My Maps. Missing road geometry falls back to straight lines.
+- **Overlay planned routes** loads Google Maps only after submission of a browser key restricted to the Maps JavaScript API and this site. Use a dedicated browser key. Loading the map may incur charges. The application does not persist the key.
+
 ### OpenStreetMap background
 
 In the local server, select **OpenStreetMap** above any diagram to pan and zoom. The default diagram and standalone HTML work offline. Selecting the map requests the visible area from [OSM tiles](https://operations.osmfoundation.org/policies/tiles/) without sending the plan or names. The demo uses illustrative locations around Osaka. Assignment and shipment lines represent relationships, not road directions. For custom two-echelon inputs include numeric WGS 84 `lon` and `lat` on every factory, DC and customer. Without coordinates the diagram remains available. [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright).

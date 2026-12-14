@@ -152,20 +152,20 @@ GOOGLE_MAPS_API_KEY=
 
 Set up billing, enable Routes API in Google Cloud, and use a restricted key in `GOOGLE_MAPS_API_KEY`. The road matrix uses `computeRouteMatrix` with `DRIVE` and `TRAFFIC_UNAWARE`. It fills a directed matrix by origin and destination indices, sets diagonal cells to zero, and rounds fractional seconds up.
 
-For $n$ locations including the depot, each request contains $n^2$ elements. This implementation accepts 2–25 locations and at most 625 elements. Check the element count and authorization to transmit coordinates before answering `yes`. Running `src.integrations.test_google_routes` sends a request for one fixed pair without prompting. Use the dedicated test suite for routine checks. [Google Routes API documentation](https://developers.google.com/maps/documentation/routes/compute_route_matrix)
+For <i>n</i> locations including the depot, each request contains <i>n</i><sup>2</sup> elements. This implementation accepts 2–25 locations and at most 625 elements. Check the element count and authorization to transmit coordinates before answering `yes`. Running `src.integrations.test_google_routes` sends a request for one fixed pair without prompting. Use the dedicated test suite for routine checks. [Google Routes API documentation](https://developers.google.com/maps/documentation/routes/compute_route_matrix)
 
 ## CVRP and VRPTW models
 
-Let node 0 be the depot, $i$ and $j$ be node indices, $k$ be the vehicle index, and $x_{ijk}=1$ when vehicle $k$ uses edge $i$ to $j$. Demand is $q_i$, capacity is $Q_k$, and edge cost is $c_{ij}$.
+Let node 0 be the depot, <i>i</i> and <i>j</i> be node indices, <i>k</i> be the vehicle index, and <i>x</i><sub>ijk</sub> = 1 when vehicle <i>k</i> uses edge <i>i</i> to <i>j</i>. Demand is <i>q</i><sub>i</sub>, capacity is <i>Q</i><sub>k</sub>, and edge cost is <i>c</i><sub>ij</sub>.
 
-$$
+```math
 \min \sum_{k,i,j} c_{ij}x_{ijk}
-$$
+```
 
-Every customer has one outgoing edge across all vehicles. Each vehicle conserves flow at customers and starts and returns at the depot. The OR-Tools RoutingModel excludes disconnected subtours. The Capacity dimension requires the total demand assigned to each vehicle to be at most $Q_k$.
+Every customer has one outgoing edge across all vehicles. Each vehicle conserves flow at customers and starts and returns at the depot. The OR-Tools RoutingModel excludes disconnected subtours. The Capacity dimension requires the total demand assigned to each vehicle to be at most <i>Q</i><sub>k</sub>.
 
 - **CVRP** uses rounded geodesic distance in meters in the PostGIS variant. The comparison variant uses the same Google matrix to minimize road distance in meters and driving time in seconds in separate runs.
-- **VRPTW** uses edge driving time rounded up to minutes as the objective cost. Service at customer $i$ starts at time $T_i$ within its window $[a_i,b_i]$. For each selected edge, the next service start equals the current start plus service duration, driving time, and up to 540 minutes of waiting. Each vehicle departs and returns between 08:00 and 17:00. The Time dimension finalizer minimizes start and end times. The objective is total driving time.
+- **VRPTW** uses edge driving time rounded up to minutes as the objective cost. Service at customer <i>i</i> starts at time <i>T</i><sub>i</sub> within its window [<i>a</i><sub>i</sub>, <i>b</i><sub>i</sub>]. For each selected edge, the next service start equals the current start plus service duration, driving time, and up to 540 minutes of waiting. Each vehicle departs and returns between 08:00 and 17:00. The Time dimension finalizer minimizes start and end times. The objective is total driving time.
 
 CVRP uses a 5-second search limit and VRPTW uses 10 seconds. Both use Guided Local Search, so optimality is unproven. The PostGIS variant uses the depot with the smallest ID. The Google matrix workflows require one depot, and the comparison and VRPTW workflows require depot ID 1 at both ends.
 
@@ -240,36 +240,39 @@ The synthetic optimum is 51, consisting of 22 in factory fixed costs, 7 in DC fi
 ### Facility Location Problem formulations
 
 **Single echelon (candidate sites → customers)**<br>
-Let $q_i$ be customer $i$'s demand, $c_{ij}$ the unit transport cost from site $j$ to customer $i$, $f_j$ the opening cost, and $Q_j$ the site capacity. Binary variables $y_j$ and $x_{ij}$ represent opening a site and assigning a customer. The common constraints $\sum_j x_{ij}=1$ and $x_{ij}\le y_j$ assign each customer's entire demand to one open facility.
-
-$$
-\begin{aligned}
-\text{P-median:}\quad &\min \sum_{i,j} q_i c_{ij}x_{ij},&
-\sum_j y_j &= p,\\
-\text{Capacitated:}\quad &\min \left(\sum_{i,j} q_i c_{ij}x_{ij}+\sum_j f_j y_j\right),&
-\sum_i q_i x_{ij} &\le Q_j y_j \quad \forall j.
-\end{aligned}
-$$
-
-P-median fixes the number of open sites at $p$. The capacitated model jointly chooses the sites and assignments within capacity. Both use OR-Tools CP-SAT. [Single-echelon model details](docs/design.en.md#facility-location-model-v030)
-
-**Two echelons (factories → DCs → customers)**<br>
-Binary variables $u_i,v_j$ indicate whether factory $i$ and DC $j$ open. Nonnegative continuous variables $x_{ij},z_{jk}$ represent shipments from factory to DC and from DC to customer $k$. $F_i,G_j$ are fixed opening costs and $a_{ij},b_{jk}$ are unit transport costs on each leg.
+Let <i>q</i><sub>i</sub> be customer <i>i</i>'s demand, <i>c</i><sub>ij</sub> the unit transport cost from site <i>j</i> to customer <i>i</i>, <i>f</i><sub>j</sub> the opening cost, and <i>Q</i><sub>j</sub> the site capacity. Binary variables <i>y</i><sub>j</sub> and <i>x</i><sub>ij</sub> represent opening a site and assigning a customer. The common constraints ∑<sub>j</sub> <i>x</i><sub>ij</sub> = 1 and <i>x</i><sub>ij</sub> ≤ <i>y</i><sub>j</sub> assign each customer's entire demand to one open facility.
 
 ```math
-\min \left( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j + \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \right)
+\begin{aligned}
+\text{P-median:}\quad &\min \sum_{i,j} q_i c_{ij}x_{ij},\\
+&\sum_j y_j = p,\\
+\text{Capacitated:}\quad &\min \left(\sum_{i,j} q_i c_{ij}x_{ij}+\sum_j f_j y_j\right),\\
+&\sum_i q_i x_{ij} \le Q_j y_j \quad \forall j.
+\end{aligned}
 ```
 
-$$
+P-median fixes the number of open sites at <i>p</i>. The capacitated model jointly chooses the sites and assignments within capacity. Both use OR-Tools CP-SAT. [Single-echelon model details](docs/design.en.md#facility-location-model-v030)
+
+**Two echelons (factories → DCs → customers)**<br>
+Binary variables <i>u</i><sub>i</sub>, <i>v</i><sub>j</sub> indicate whether factory <i>i</i> and DC <i>j</i> open. Nonnegative continuous variables <i>x</i><sub>ij</sub>, <i>z</i><sub>jk</sub> represent shipments from factory to DC and from DC to customer <i>k</i>. <i>F</i><sub>i</sub>, <i>G</i><sub>j</sub> are fixed opening costs and <i>a</i><sub>ij</sub>, <i>b</i><sub>jk</sub> are unit transport costs on each leg.
+
+```math
+\begin{aligned}
+\min & \Bigl( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j\\
+&{}+ \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \Bigr)
+\end{aligned}
+```
+
+```math
 \begin{aligned}
 \sum_j x_{ij} &\le A_i u_i && \forall i,\\
 \sum_j z_{jk} &= d_k && \forall k,\\
 \sum_i x_{ij} &= \sum_k z_{jk} && \forall j,\\
 \sum_k z_{jk} &\le B_j v_j && \forall j.
 \end{aligned}
-$$
+```
 
-The constraints enforce factory capacity $A_i$, exact customer demand $d_k$, DC flow balance, and effective DC capacity $B_j$, respectively. When DC capacity is unspecified, $B_j$ is total demand. Multiple DCs can serve the same customer. This mixed-integer linear program uses OR-Tools SCIP. [Two-echelon model details](docs/design.en.md#two-echelon-facility-location-model)
+The constraints enforce factory capacity <i>A</i><sub>i</sub>, exact customer demand <i>d</i><sub>k</sub>, DC flow balance, and effective DC capacity <i>B</i><sub>j</sub>, respectively. When DC capacity is unspecified, <i>B</i><sub>j</sub> is total demand. Multiple DCs can serve the same customer. This mixed-integer linear program uses OR-Tools SCIP. [Two-echelon model details](docs/design.en.md#two-echelon-facility-location-model)
 
 ## Testing
 

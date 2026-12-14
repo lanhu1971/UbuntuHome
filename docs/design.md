@@ -30,36 +30,41 @@
 
 ## 拠点配置モデル（v0.3.0）
 
-候補拠点を $j$、顧客を $i$ とします。拠点の開設を $y_j$、顧客の割り当てを $x_{ij}$ で表し、どちらも二値変数です。需要は $q_i$、単位需要あたりの輸送費は $c_{ij}$、拠点固定費は $f_j$、容量は $Q_j$ です。
+候補拠点を <i>j</i>、顧客を <i>i</i> とします。拠点の開設を <i>y</i><sub>j</sub>、顧客の割り当てを <i>x</i><sub>ij</sub> で表し、どちらも二値変数です。需要は <i>q</i><sub>i</sub>、単位需要あたりの輸送費は <i>c</i><sub>ij</sub>、拠点固定費は <i>f</i><sub>j</sub>、容量は <i>Q</i><sub>j</sub> です。
 
 ### 単段階の定式化
 
-顧客集合を $I$、候補拠点集合を $J$ とします。共通の割り当て制約は次のとおりです。
+顧客集合を <i>I</i>、候補拠点集合を <i>J</i> とします。共通の割り当て制約は次のとおりです。
 
-$$
+```math
 \begin{aligned}
 \sum_{j\in J} x_{ij} &= 1 && \forall i\in I,\\
 x_{ij} &\le y_j && \forall i\in I,\ j\in J,\\
 x_{ij},y_j &\in \{0,1\} && \forall i\in I,\ j\in J.
 \end{aligned}
-$$
+```
 
-P-Median は開設数を $p$ に固定し、需要で重み付けした輸送費を最小化します。このモードでは容量と開設固定費は使いません。
+P-Median は開設数を <i>p</i> に固定し、需要で重み付けした輸送費を最小化します。このモードでは容量と開設固定費は使いません。
 
-$$
+```math
 \min \sum_{i\in I}\sum_{j\in J} q_i c_{ij}x_{ij}
-\qquad \text{s.t.}\qquad \sum_{j\in J}y_j=p.
-$$
+```
+
+```math
+\text{s.t.}\quad \sum_{j\in J}y_j=p.
+```
 
 容量制約付きモデルは開設数を決定し、容量制約のもとで輸送費と開設固定費の合計を最小化します。
 
-$$
+```math
 \min \left(
 \sum_{i\in I}\sum_{j\in J} q_i c_{ij}x_{ij}+\sum_{j\in J} f_j y_j
 \right)
-\qquad \text{s.t.}\qquad
-\sum_{i\in I}q_i x_{ij}\le Q_jy_j \quad \forall j\in J.
-$$
+```
+
+```math
+\text{s.t.}\quad \sum_{i\in I}q_i x_{ij}\le Q_jy_j \quad \forall j\in J.
+```
 
 これらの式は [CP-SAT 実装](../src/FacLoca/facility_location.py) に対応します。
 
@@ -67,47 +72,60 @@ $$
 
 ## 二段階拠点配置モデル
 
-工場 $i$ と DC $j$ の開設を二値変数 $u_i,v_j$、工場から DC への量を $x_{ij}$、DC から顧客 $k$ への量を $z_{jk}$ とします。出荷量は非負の連続変数です。目的は工場固定費、DC 固定費、入荷輸送費、出荷輸送費の合計最小化です。
+工場 <i>i</i> と DC <i>j</i> の開設を二値変数 <i>u</i><sub>i</sub>, <i>v</i><sub>j</sub>、工場から DC への量を <i>x</i><sub>ij</sub>、DC から顧客 <i>k</i> への量を <i>z</i><sub>jk</sub> とします。出荷量は非負の連続変数です。目的は工場固定費、DC 固定費、入荷輸送費、出荷輸送費の合計最小化です。
 
-工場集合を $I$、DC 集合を $J$、顧客集合を $K$ とします。
+工場集合を <i>I</i>、DC 集合を <i>J</i>、顧客集合を <i>K</i> とします。
 
 | 記号 | 意味 |
 | --- | --- |
-| $F_i,G_j$ | 工場・DC の開設固定費 |
-| $a_{ij},b_{jk}$ | 工場から DC、DC から顧客までの単位数量あたり輸送費 |
-| $A_i,C_j$ | 工場の生産容量、DC の取扱容量 |
-| $d_k,D$ | 顧客需要と総需要 |
+| <i>F</i><sub>i</sub>, <i>G</i><sub>j</sub> | 工場・DC の開設固定費 |
+| <i>a</i><sub>ij</sub>, <i>b</i><sub>jk</sub> | 工場から DC、DC から顧客までの単位数量あたり輸送費 |
+| <i>A</i><sub>i</sub>, <i>C</i><sub>j</sub> | 工場の生産容量、DC の取扱容量 |
+| <i>d</i><sub>k</sub>, D | 顧客需要と総需要 |
 
 ### 目的関数
 
 ```math
-\min \left( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j + \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \right)
+\begin{aligned}
+\min & \Bigl( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j\\
+&{}+ \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \Bigr)
+\end{aligned}
 ```
 
 ### 制約条件
 
-$$
+```math
 \begin{aligned}
 \sum_{j\in J} x_{ij} &\le A_i u_i && \forall i\in I,\\
 \sum_{j\in J} z_{jk} &= d_k && \forall k\in K,\\
 \sum_{i\in I} x_{ij} &= \sum_{k\in K} z_{jk} && \forall j\in J,\\
 \sum_{k\in K} z_{jk} &\le B_j v_j && \forall j\in J,\\
-u_i,v_j &\in \{0,1\}, \qquad x_{ij},z_{jk}\ge 0
+u_i,v_j &\in \{0,1\} && \forall i\in I,\ j\in J,\\
+x_{ij},z_{jk} &\ge 0
 && \forall i\in I,\ j\in J,\ k\in K.
 \end{aligned}
-$$
+```
 
-$$
+```math
 D=\sum_{k\in K} d_k,\qquad
 B_j=\begin{cases}
 \min(C_j,D) & \text{if } C_j \text{ is specified},\\
 D & \text{otherwise}.
 \end{cases}
-$$
+```
 
-制約式は順に、工場容量、顧客需要の充足、DC の入出荷一致、DC 容量と開閉の連動を表します。$B_j$ は有効な DC 容量です。全顧客の需要をちょうど満たすため、各 DC の出荷は総需要 $D$ を超えません。容量が指定された場合は小さい方を使い、未指定の場合は $D$ を使います。顧客需要は複数の DC から分割して満たせます。
+最初の4つの制約は順に、工場の生産容量、顧客需要の充足、各 DC の入出荷量の一致、各 DC の開設状況に応じた出荷量の上限を表します。同じ顧客の需要を複数の DC で分担できます。
 
-実装では区間ごとの上限として $x_{ij}\le\min(A_i,B_j)$、$z_{jk}\le\min(B_j,d_k)$ も設定します。これは上記制約から導かれる上限です。開閉は二値、出荷量は連続のため、このモデルは混合整数線形計画（MILP）です。[OR-Tools SCIP 実装](../src/FacLoca/scm_solver_examples.py)
+全顧客の需要を過不足なく満たすため、各 DC の出荷量は総需要 `D` を超えません。そこで、DC の有効容量 `B_j` には、指定容量 `C_j` と総需要 `D` の小さい方を使います。容量が未指定の場合は総需要 `D` を使います。
+
+実装では、これらの制約から導かれる上限を区間ごとに設定します。
+
+| 輸送区間 | 出荷量の上限 |
+| --- | --- |
+| 工場 → DC | `x_ij ≤ min(A_i, B_j)` |
+| DC → 顧客 | `z_jk ≤ min(B_j, d_k)` |
+
+工場と DC の開設は二値変数、出荷量は連続変数で表すため、このモデルは混合整数線形計画（MILP）です。[OR-Tools SCIP 実装](../src/FacLoca/scm_solver_examples.py)
 
 入力 JSON は `factories`（`id`、`capacity`、`fixed_cost`）、`distribution_centers`（`id`、任意の `capacity`、`fixed_cost`）、`customers`（`id`、`demand`）、全区間の `inbound_unit_cost` と `outbound_unit_cost` です。結果は工場と DC の開設・閉鎖一覧、各区間の出荷量と費用内訳を出力します。Excel 例の C34 が費用合計、C35～C38 が四つの費用、D19:D24 と D28:D30 が開閉、J19:L24 と J28:L30 が出荷量に対応します。
 
@@ -115,8 +133,8 @@ $$
 
 | モデル | 最適解の検算 |
 | --- | --- |
-| P-Median | 東拠点のみを開設し、輸送費は $4\times5+3\times2=26$ |
-| 容量制約付き単段階 | 西に需要4、東に需要3。輸送費 $4\times1+3\times2=10$、開設固定費 $4+6=10$、合計20 |
+| P-Median | 東拠点のみを開設し、輸送費は 4 × 5 + 3 × 2 = 26 |
+| 容量制約付き単段階 | 西に需要4、東に需要3。輸送費 4 × 1 + 3 × 2 = 10、開設固定費 4 + 6 = 10、合計20 |
 | 二段階 | 工場 `f1`・`f2` と DC `dc1`・`dc2` を開設。四つの費用項目は順に22、7、10、12で、合計51 |
 
 いずれも合成シナリオの `OPTIMAL` を確認済みです。Excel 資料の二段階モデルで提示された 2,193,900 は、元の費用・容量表が未提供のため再現未確認です。[実行・結果確認の手順](facility-location-guide.md)

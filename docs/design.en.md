@@ -42,11 +42,11 @@ The Google Maps background in Delivery routes follows plan and vehicle selection
 
 ## Facility location model (v0.3.0)
 
-Let $j$ index candidate facilities and $i$ index customers. The binary variables $y_j$ and $x_{ij}$ represent opening a site and assigning a customer. Demand is $q_i$, transport cost per unit of demand is $c_{ij}$, fixed opening cost is $f_j$, and site capacity is $Q_j$.
+Let <i>j</i> index candidate facilities and <i>i</i> index customers. The binary variables <i>y</i><sub>j</sub> and <i>x</i><sub>ij</sub> represent opening a site and assigning a customer. Demand is <i>q</i><sub>i</sub>, transport cost per unit of demand is <i>c</i><sub>ij</sub>, fixed opening cost is <i>f</i><sub>j</sub>, and site capacity is <i>Q</i><sub>j</sub>.
 
 ### Single-echelon formulation
 
-Let $I$ be the customers and $J$ be the candidate facilities. Both models use the following assignment constraints.
+Let <i>I</i> be the customers and <i>J</i> be the candidate facilities. Both models use the following assignment constraints.
 
 ```math
 \begin{aligned}
@@ -56,7 +56,7 @@ x_{ij},y_j &\in \{0,1\} && \forall i\in I,\ j\in J.
 \end{aligned}
 ```
 
-P-median fixes the number of open sites at $p$ and minimizes demand-weighted transport cost. This mode omits capacity and fixed opening costs.
+P-median fixes the number of open sites at <i>p</i> and minimizes demand-weighted transport cost. This mode omits capacity and fixed opening costs.
 
 ```math
 \min \sum_{i\in I}\sum_{j\in J} q_i c_{ij}x_{ij}
@@ -84,16 +84,16 @@ Use unique string IDs, positive integer demand, and nonnegative integer transpor
 
 ## Two-echelon facility location model
 
-Binary variables $u_i,v_j$ open factory $i$ and DC $j$. Nonnegative continuous variables $x_{ij}$ ship from factory to DC, and $z_{jk}$ ship from DC to customer $k$. The objective minimizes factory and DC fixed costs plus inbound and outbound transportation costs.
+Binary variables <i>u</i><sub>i</sub>, <i>v</i><sub>j</sub> open factory <i>i</i> and DC <i>j</i>. Nonnegative continuous variables <i>x</i><sub>ij</sub> ship from factory to DC, and <i>z</i><sub>jk</sub> ship from DC to customer <i>k</i>. The objective minimizes factory and DC fixed costs plus inbound and outbound transportation costs.
 
-Let $I$ be the factories, $J$ the DCs, and $K$ the customers.
+Let <i>I</i> be the factories, <i>J</i> the DCs, and <i>K</i> the customers.
 
 | Symbol | Meaning |
 | --- | --- |
-| $F_i,G_j$ | Factory and DC fixed opening costs |
-| $a_{ij},b_{jk}$ | Unit shipment costs from factory to DC and from DC to customer |
-| $A_i,C_j$ | Factory production and DC throughput capacities |
-| $d_k,D$ | Customer demand and total demand |
+| <i>F</i><sub>i</sub>, <i>G</i><sub>j</sub> | Factory and DC fixed opening costs |
+| <i>a</i><sub>ij</sub>, <i>b</i><sub>jk</sub> | Unit shipment costs from factory to DC and from DC to customer |
+| <i>A</i><sub>i</sub>, <i>C</i><sub>j</sub> | Factory production and DC throughput capacities |
+| <i>d</i><sub>k</sub>, D | Customer demand and total demand |
 
 ### Objective function
 
@@ -126,9 +126,9 @@ D & \text{otherwise}.
 \end{cases}
 ```
 
-The constraints enforce factory capacity, exact customer demand, DC flow conservation, and DC throughput linked to DC opening. $B_j$ is the effective DC capacity. Exact demand fulfillment bounds each DC's outbound flow by total demand $D$. Use the smaller of the specified capacity and $D$, or use $D$ when capacity is omitted. Multiple DCs can supply the same customer.
+The constraints enforce factory capacity, exact customer demand, DC flow conservation, and DC throughput linked to DC opening. <i>B</i><sub>j</sub> is the effective DC capacity. Exact demand fulfillment bounds each DC's outbound flow by total demand <i>D</i>. Use the smaller of the specified capacity and <i>D</i>, or use <i>D</i> when capacity is omitted. Multiple DCs can supply the same customer.
 
-The implementation limits factory-to-DC shipments to $x_{ij}\le\min(A_i,B_j)$ and DC-to-customer shipments to $z_{jk}\le\min(B_j,d_k)$, as implied by the model. Binary openings and continuous flows make this a mixed-integer linear program (MILP). [OR-Tools SCIP implementation](../src/FacLoca/scm_solver_examples.py)
+The implementation limits factory-to-DC shipments to <i>x</i><sub>ij</sub> ≤ min(<i>A</i><sub>i</sub>, <i>B</i><sub>j</sub>) and DC-to-customer shipments to <i>z</i><sub>jk</sub> ≤ min(<i>B</i><sub>j</sub>, <i>d</i><sub>k</sub>), as implied by the model. Binary openings and continuous flows make this a mixed-integer linear program (MILP). [OR-Tools SCIP implementation](../src/FacLoca/scm_solver_examples.py)
 
 Input JSON includes `factories` (`id`, `capacity`, `fixed_cost`), `distribution_centers` (`id`, optional `capacity`, `fixed_cost`), `customers` (`id`, `demand`), and complete `inbound_unit_cost` and `outbound_unit_cost` matrices. The solver reports open and closed factories and DCs, leg quantities, and cost breakdown. In the Excel reference, C34 is total cost, C35–C38 are the four cost components, D19:D24 and D28:D30 are opening flags, and J19:L24 and J28:L30 are flow variables.
 
@@ -136,8 +136,8 @@ Input JSON includes `factories` (`id`, `capacity`, `fixed_cost`), `distribution_
 
 | Model | Optimal solution check |
 | --- | --- |
-| P-median | Open the east site only. Transport costs are $4\times5+3\times2=26$. |
-| Capacitated single-echelon | Assign 4 units to west and 3 to east. Transport costs are $4\times1+3\times2=10$ and fixed costs are $4+6=10$, for a total of 20. |
+| P-median | Open the east site only. Transport costs are 4 × 5 + 3 × 2 = 26. |
+| Capacitated single-echelon | Assign 4 units to west and 3 to east. Transport costs are 4 × 1 + 3 × 2 = 10 and fixed costs are 4 + 6 = 10, for a total of 20. |
 | Two-echelon | Open factories `f1` and `f2` and DCs `dc1` and `dc2`. The four cost components are 22, 7, 10, and 12, for a total of 51. |
 
 All three synthetic scenarios returned `OPTIMAL`. The Excel reference's reported network optimum of 2,193,900 remains unverified without the original cost and capacity tables. [Execution and verification guide](facility-location-guide.en.md)
@@ -146,7 +146,7 @@ All three synthetic scenarios returned `OPTIMAL`. The Excel reference's reported
 
 Vehicles have fixed start and end depots and individual capacities. Customer visits respect their service windows, and route endpoints respect the corresponding depot operating windows. Every ID in `depot_ids` identifies a node with zero demand and service time and must be used as a vehicle endpoint. A vehicle with different start and end depots is repositioned even when no customer is assigned, and its driving time is included. Omitting `depot_ids` preserves the original single-depot model with depot ID 1 and a window of 08:00–17:00.
 
-For vehicle shift $[s_k,e_k]$, departure and return times must lie in the intersection of the shift and the corresponding depot window. If customer $i$ specifies a set of eligible vehicles $V_i$, the assigned vehicle must belong to $V_i$. Omitting these settings preserves the existing depot windows and capacity constraints.
+For vehicle shift [<i>s</i><sub>k</sub>, <i>e</i><sub>k</sub>], departure and return times must lie in the intersection of the shift and the corresponding depot window. If customer <i>i</i> specifies a set of eligible vehicles <i>V</i><sub>i</sub>, the assigned vehicle must belong to <i>V</i><sub>i</sub>. Omitting these settings preserves the existing depot windows and capacity constraints.
 
 With `objective: vehicle_cost`, minimize the sum of each vehicle’s fixed cost, charged when it serves at least one customer, and its per-minute rate times driving time, rounded up on each leg. Empty repositioning incurs only driving cost. Waiting and service do not incur driving cost. If the objective is omitted, minimize driving time as before.
 

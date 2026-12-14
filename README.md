@@ -203,20 +203,20 @@ GOOGLE_MAPS_API_KEY=
 
 Google Cloud プロジェクトで請求先を設定して Routes API を有効化し、Routes API に制限したキーを `GOOGLE_MAPS_API_KEY` に設定します。`computeRouteMatrix` に `DRIVE` と `TRAFFIC_UNAWARE` を指定して、距離（m）と時間（秒）の有向行列を取得します。コードは応答の出発地・目的地インデックスでセルを埋め、同一地点の対角セルを 0 とします。小数秒は切り上げます。
 
-拠点を含む地点数を $n$ とすると、リクエストは $n^2$ 要素です。実装の範囲は 2～25 地点、最大625要素です。確認プロンプトがあるプログラムは、要素数と座標の送信可否を確認してから `yes` を入力してください。`src.integrations.test_google_routes` は実行時に確認なしで固定座標の1要素を送るため、通常のテストでは実行しません。[Google の Routes API ドキュメント](https://developers.google.com/maps/documentation/routes/compute_route_matrix)
+拠点を含む地点数を <i>n</i> とすると、リクエストは <i>n</i><sup>2</sup> 要素です。実装の範囲は 2～25 地点、最大625要素です。確認プロンプトがあるプログラムは、要素数と座標の送信可否を確認してから `yes` を入力してください。`src.integrations.test_google_routes` は実行時に確認なしで固定座標の1要素を送るため、通常のテストでは実行しません。[Google の Routes API ドキュメント](https://developers.google.com/maps/documentation/routes/compute_route_matrix)
 
 ## CVRP・VRPTW の数理モデル
 
-デポを $0$、顧客を $i=1,\dots,n$、車両を $k$、辺 $i\to j$ を車両 $k$ が使うとき $x_{ijk}=1$ とします。需要を $q_i$、車両容量を $Q_k$、辺コストを $c_{ij}$ とします。
+デポを 0、顧客を <i>i</i> = 1,…,<i>n</i>、車両を <i>k</i>、辺 <i>i</i> → <i>j</i> を車両 <i>k</i> が使うとき <i>x</i><sub>ijk</sub> = 1 とします。需要を <i>q</i><sub>i</sub>、車両容量を <i>Q</i><sub>k</sub>、辺コストを <i>c</i><sub>ij</sub> とします。
 
-$$
+```math
 \min \sum_{k,i,j} c_{ij}x_{ijk}
-$$
+```
 
-顧客の出辺は全車両を通じて1本（$\sum_{k,j}x_{ijk}=1$）で、車両ごとに各顧客の入辺と出辺が釣り合います。使用車両の経路はデポから出発してデポに戻り、デポにつながらない部分巡回は許しません。容量制約は $\sum_{i>0,j} q_i x_{ijk}\le Q_k$ です。実装では OR-Tools の RoutingModel と Capacity 次元で経路・容量を扱います。
+顧客の出辺は全車両を通じて1本（∑<sub>k,j</sub><i>x</i><sub>ijk</sub> = 1）で、車両ごとに各顧客の入辺と出辺が釣り合います。使用車両の経路はデポから出発してデポに戻り、デポにつながらない部分巡回は許しません。容量制約は ∑<sub>i&gt;0,j</sub> <i>q</i><sub>i</sub> <i>x</i><sub>ijk</sub> ≤ <i>Q</i><sub>k</sub> です。実装では OR-Tools の RoutingModel と Capacity 次元で経路・容量を扱います。
 
-- **CVRP**（容量制約付き配送経路問題）では、PostGIS 版の $c_{ij}$ は四捨五入した測地距離（m）です。比較版は同一の Google 行列を使って、道路距離（m）と走行時間（秒）を別々に最小化します。
-- **VRPTW**（時間窓付き配送経路問題）では、Google の秒数を辺ごとに分へ切り上げた $t_{ij}$ を目的関数のコストに使います。顧客の作業開始時刻を $T_i$、作業時間を $s_i$、時間窓を $[a_i,b_i]$ とすると、$a_i\le T_i\le b_i$ です。使う辺では $T_j=T_i+s_i+t_{ij}+w_i$、待ち時間 $0\le w_i\le540$ とします。車両ごとのデポ出発・帰着は 08:00～17:00 で、コードは出発・帰着時刻を Time 次元の finalizer で最小化します。作業と待ち時間は時刻の制約に反映され、目的関数は走行時間の合計です。
+- **CVRP**（容量制約付き配送経路問題）では、PostGIS 版の <i>c</i><sub>ij</sub> は四捨五入した測地距離（m）です。比較版は同一の Google 行列を使って、道路距離（m）と走行時間（秒）を別々に最小化します。
+- **VRPTW**（時間窓付き配送経路問題）では、Google の秒数を辺ごとに分へ切り上げた <i>t</i><sub>ij</sub> を目的関数のコストに使います。顧客の作業開始時刻を <i>T</i><sub>i</sub>、作業時間を <i>s</i><sub>i</sub>、時間窓を [<i>a</i><sub>i</sub>, <i>b</i><sub>i</sub>] とすると、<i>a</i><sub>i</sub> ≤ <i>T</i><sub>i</sub> ≤ <i>b</i><sub>i</sub> です。使う辺では <i>T</i><sub>j</sub> = <i>T</i><sub>i</sub> + <i>s</i><sub>i</sub> + <i>t</i><sub>ij</sub> + <i>w</i><sub>i</sub>、待ち時間 0 ≤ <i>w</i><sub>i</sub> ≤ 540 とします。車両ごとのデポ出発・帰着は 08:00～17:00 で、コードは出発・帰着時刻を Time 次元の finalizer で最小化します。作業と待ち時間は時刻の制約に反映され、目的関数は走行時間の合計です。
 
 CVRP は5秒、VRPTW は10秒の探索時間制限で、いずれも Guided Local Search を使用します。出力は制限時間内に得られた解で、最適性の保証はありません。PostGIS 版は最小 ID のデポを全車両に使います。Google 行列を使う処理は拠点1件を要求し、比較版と VRPTW では全車両の出発・帰着拠点 ID が1である必要があります。
 
@@ -332,36 +332,39 @@ python -m src.FacLoca.scm_solver_examples network tests/fixtures/two_echelon_sce
 ### Facility Location Problem の数理モデル
 
 **単段階（候補拠点 → 顧客）**<br>
-顧客 $i$ の需要を $q_i$、拠点 $j$ から顧客 $i$ への単位輸送費を $c_{ij}$、拠点固定費を $f_j$、容量を $Q_j$ とします。二値変数 $y_j$ は拠点の開設、$x_{ij}$ は顧客の割り当てです。共通制約 $\sum_j x_{ij}=1$ と $x_{ij}\le y_j$ により、各顧客の全需要を一つの開設拠点に割り当てます。
-
-$$
-\begin{aligned}
-\text{P-median:}\quad &\min \sum_{i,j} q_i c_{ij}x_{ij},&
-\sum_j y_j &= p,\\
-\text{Capacitated:}\quad &\min \left(\sum_{i,j} q_i c_{ij}x_{ij}+\sum_j f_j y_j\right),&
-\sum_i q_i x_{ij} &\le Q_j y_j \quad \forall j.
-\end{aligned}
-$$
-
-P-Median は開設数 $p$ を固定します。容量制約付きモデルは、拠点容量の範囲で開設と割り当てを同時に決めます。どちらも OR-Tools CP-SAT で解きます。[単段階モデルの詳細](docs/design.md#拠点配置モデルv030)
-
-**二段階（工場 → DC → 顧客）**<br>
-$u_i,v_j$ は工場 $i$ と DC $j$ の開設を表す二値変数です。$x_{ij}$ は工場から DC への出荷量、$z_{jk}$ は DC から顧客 $k$ への出荷量で、どちらも非負の連続変数です。$F_i,G_j$ は開設固定費、$a_{ij},b_{jk}$ は区間ごとの単位輸送費です。
+顧客 <i>i</i> の需要を <i>q</i><sub>i</sub>、拠点 <i>j</i> から顧客 <i>i</i> への単位輸送費を <i>c</i><sub>ij</sub>、拠点固定費を <i>f</i><sub>j</sub>、容量を <i>Q</i><sub>j</sub> とします。二値変数 <i>y</i><sub>j</sub> は拠点の開設、<i>x</i><sub>ij</sub> は顧客の割り当てです。共通制約 ∑<sub>j</sub> <i>x</i><sub>ij</sub> = 1 と <i>x</i><sub>ij</sub> ≤ <i>y</i><sub>j</sub> により、各顧客の全需要を一つの開設拠点に割り当てます。
 
 ```math
-\min \left( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j + \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \right)
+\begin{aligned}
+\text{P-median:}\quad &\min \sum_{i,j} q_i c_{ij}x_{ij},\\
+&\sum_j y_j = p,\\
+\text{Capacitated:}\quad &\min \left(\sum_{i,j} q_i c_{ij}x_{ij}+\sum_j f_j y_j\right),\\
+&\sum_i q_i x_{ij} \le Q_j y_j \quad \forall j.
+\end{aligned}
 ```
 
-$$
+P-Median は開設数 <i>p</i> を固定します。容量制約付きモデルは、拠点容量の範囲で開設と割り当てを同時に決めます。どちらも OR-Tools CP-SAT で解きます。[単段階モデルの詳細](docs/design.md#拠点配置モデルv030)
+
+**二段階（工場 → DC → 顧客）**<br>
+<i>u</i><sub>i</sub>, <i>v</i><sub>j</sub> は工場 <i>i</i> と DC <i>j</i> の開設を表す二値変数です。<i>x</i><sub>ij</sub> は工場から DC への出荷量、<i>z</i><sub>jk</sub> は DC から顧客 <i>k</i> への出荷量で、どちらも非負の連続変数です。<i>F</i><sub>i</sub>, <i>G</i><sub>j</sub> は開設固定費、<i>a</i><sub>ij</sub>, <i>b</i><sub>jk</sub> は区間ごとの単位輸送費です。
+
+```math
+\begin{aligned}
+\min & \Bigl( \sum_{i\in I} F_i u_i + \sum_{j\in J} G_j v_j\\
+&{}+ \sum_{i\in I}\sum_{j\in J} a_{ij}x_{ij} + \sum_{j\in J}\sum_{k\in K} b_{jk}z_{jk} \Bigr)
+\end{aligned}
+```
+
+```math
 \begin{aligned}
 \sum_j x_{ij} &\le A_i u_i && \forall i,\\
 \sum_j z_{jk} &= d_k && \forall k,\\
 \sum_i x_{ij} &= \sum_k z_{jk} && \forall j,\\
 \sum_k z_{jk} &\le B_j v_j && \forall j.
 \end{aligned}
-$$
+```
 
-制約は順に工場容量 $A_i$、顧客需要 $d_k$ の充足、DC の入出荷一致、DC の有効容量 $B_j$ を表します。DC の容量を省略した場合、$B_j$ には総需要を使います。顧客の需要は複数の DC から満たせます。この混合整数線形計画は OR-Tools SCIP で解きます。[二段階モデルの詳細](docs/design.md#二段階拠点配置モデル)
+制約は順に工場容量 <i>A</i><sub>i</sub>、顧客需要 <i>d</i><sub>k</sub> の充足、DC の入出荷一致、DC の有効容量 <i>B</i><sub>j</sub> を表します。DC の容量を省略した場合、<i>B</i><sub>j</sub> には総需要を使います。顧客の需要は複数の DC から満たせます。この混合整数線形計画は OR-Tools SCIP で解きます。[二段階モデルの詳細](docs/design.md#二段階拠点配置モデル)
 
 ## テスト方法
 

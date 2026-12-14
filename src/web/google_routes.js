@@ -32,16 +32,25 @@ function showGoogleRoutes(){
     name.textContent=vehicleName(route)+' · '+(route.distance_m/1000).toFixed(2)+' km';
     name.style.color=color(i);
     const links=document.createElement('div');
-    links.className='controls';
+    links.className='tripParts';
     const parts=directions(route.stops);
     parts.forEach(({url,first,last},j)=>{
       const link=document.createElement('a');
       link.href=url.href;
       link.target='_blank';
       link.rel='noopener noreferrer';
-      link.textContent=tr('道順','Directions')+' '+(parts.length>1?(j+1)+' / '+parts.length:'');
-      link.title=stopName(route.stops[first])+' → '+stopName(route.stops[last]);
-      links.append(link);
+      const start=stopName(route.stops[first]),end=stopName(route.stops[last]);
+      const number=parts.length>1?' '+(j+1)+' / '+parts.length:'';
+      link.textContent=tr('道順','Directions')+number+'　'+start+' → '+end+' ↗';
+      const part=document.createElement('div');
+      part.append(link);
+      const via=route.stops.slice(first+1,last).map(stopName);
+      if(via.length){
+        const detail=document.createElement('small');
+        detail.textContent=tr('経由地　','Via　')+via.join(' → ');
+        part.append(detail);
+      }
+      links.append(part);
     });
     const save=document.createElement('button');
     save.textContent='↓ KML';
@@ -52,8 +61,7 @@ function showGoogleRoutes(){
       a.click();
       setTimeout(()=>URL.revokeObjectURL(a.href),1000);
     };
-    links.append(save);
-    row.append(name,links);
+    row.append(name,save,links);
     list.append(row);
   }
   if(!trips.length)list.textContent=tr('選択した車両には配送経路がありません。','No trip for this vehicle.');
@@ -87,12 +95,13 @@ function drawGoogleTrips(){
       bounds.extend(position);
       const depot=j===0||j===route.stops.length-1;
       overlays.push(new google.maps.Marker({map:googleMap,position,title:stopName(stop),
-        label:{text:depot?'D':String(j),color:'white'},
-        icon:{path:google.maps.SymbolPath.CIRCLE,scale:13,fillColor:depot?'#102640':color(i),
+        label:{text:(depot?'D':String(j))+' · '+stopName(stop),color:'#102640',
+          fontSize:'12px',fontWeight:'600',className:'tripLabel'},
+        icon:{path:google.maps.SymbolPath.CIRCLE,scale:7,labelOrigin:new google.maps.Point(0,-3),fillColor:depot?'#102640':color(i),
           fillOpacity:1,strokeColor:'white',strokeWeight:2}}));
     });
   }
-  googleMap.fitBounds(bounds,45);
+  googleMap.fitBounds(bounds,{left:80,right:80,top:55,bottom:40});
   $('googleStatus').textContent=tr('D は拠点、数字は訪問順です。道路形状のない区間は直線です。',
     'D marks depots. Numbers indicate visit order. Legs without road geometry use straight lines.');
 }

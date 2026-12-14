@@ -84,7 +84,11 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 #googleCanvas{height:390px;margin-top:12px}
 #googleForm{margin-top:12px}
 .googleRow{border-top:1px solid #dae3eb;padding:12px 0}
-.googleRow .controls{align-items:center;gap:14px}
+.googleRow strong{overflow-wrap:anywhere}
+.tripParts{width:100%;display:grid;gap:8px;overflow-wrap:anywhere}
+.tripParts>div{padding:10px 14px;border-radius:8px;background:#f2f6fb}
+.tripParts small{display:block;margin-top:4px}
+.tripLabel{background:#fffffff2;border-radius:4px;padding:2px 5px;box-shadow:0 1px 4px #10264033;max-width:150px;overflow:hidden;text-overflow:ellipsis}
 </style>
 <header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
 <nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a><a id="networkLink" data-en="Two-echelon">二段階拠点配置</a></nav>

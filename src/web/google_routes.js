@@ -57,19 +57,22 @@ function showGoogleRoutes(){
     list.append(row);
   }
   if(!trips.length)list.textContent=tr('選択した車両には配送経路がありません。','No trip for this vehicle.');
-  $('googlePreview').hidden=!trips.length;
   if(!$('googleDialog').open)$('googleDialog').showModal();
-  if(googleReady&&$('googlePreview').open&&trips.length)drawGoogleTrips();
 }
 
 function drawGoogleTrips(){
   const canvas=$('googleCanvas');
-  canvas.hidden=false;
+  const trips=visibleTrips();
+  canvas.hidden=!trips.length;
+  if(!trips.length){
+    $('googleStatus').textContent=tr('選択した車両には配送経路がありません。','No trip for this vehicle.');
+    return;
+  }
   if(!googleMap)googleMap=new google.maps.Map(canvas,{streetViewControl:false,maxZoom:18});
   for(const overlay of overlays)overlay.setMap(null);
   overlays=[];
   const bounds=new google.maps.LatLngBounds();
-  for(const {route,i} of visibleTrips()){
+  for(const {route,i} of trips){
     const path=route.road_segments?route.road_segments.flat().map(([lng,lat])=>({lat,lng})):
       route.stops.map(({lat,lon})=>({lat,lng:lon}));
     path.forEach(p=>bounds.extend(p));
@@ -91,9 +94,6 @@ function drawGoogleTrips(){
 }
 $('googleRoutes').onclick=showGoogleRoutes;
 $('closeGoogle').onclick=()=>$('googleDialog').close();
-$('googlePreview').ontoggle=()=>{
-  if(googleReady&&$('googlePreview').open&&$('googleDialog').open)drawGoogleTrips();
-};
 $('googleForm').onsubmit=e=>{
   e.preventDefault();
   const input=e.target.querySelector('input');
@@ -109,7 +109,7 @@ $('googleForm').onsubmit=e=>{
   script.onerror=failure;
   window.initScmMap=()=>{
     googleReady=true;
-    if($('googleDialog').open&&$('googlePreview').open)drawGoogleTrips();
+    if(!$('googlePreview').hidden&&!$('vrpView').hidden)drawGoogleTrips();
   };
   script.src='https://maps.googleapis.com/maps/api/js?loading=async&callback=initScmMap&key='+encodeURIComponent(input.value.trim());
   input.value='';

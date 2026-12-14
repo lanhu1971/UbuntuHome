@@ -97,26 +97,45 @@ function createView(id){
   box.hidden=true;
   diagram.before(bar,box);
   const [off,on,hint]=bar.children;
-  const state={id,box,diagram,off,on,hint,active:false};
-  off.onclick=()=>{state.active=false;syncMap(id)};
-  on.onclick=()=>{state.active=true;syncMap(id)};
+  const state={id,box,diagram,off,on,hint,active:false,google:false};
+  if(id==='plot'){
+    state.googleButton=document.createElement('button');
+    state.googleButton.id='googleBackground';
+    hint.before(state.googleButton);
+    state.googleButton.onclick=()=>{state.google=true;state.active=false;syncMap(id)};
+  }
+  off.onclick=()=>{state.google=false;state.active=false;syncMap(id)};
+  on.onclick=()=>{state.google=false;state.active=true;syncMap(id)};
   return state;
 }
 
 async function syncMap(id){
-  if(location.protocol==='file:')return;
+  if(location.protocol==='file:'&&id!=='plot')return;
   if(!mapViews.has(id))mapViews.set(id,createView(id));
   const view=mapViews.get(id);
   const {box,diagram,off,on,hint}=view;
   const data=mapData(id);
   if(!data)view.active=false;
   off.textContent=tr('模式図','Diagram');
+  on.hidden=location.protocol==='file:';
   on.disabled=!data;
   on.setAttribute('aria-pressed',view.active);
-  off.setAttribute('aria-pressed',!view.active);
+  off.setAttribute('aria-pressed',!view.active&&!view.google);
   box.hidden=!view.active;
-  diagram.style.display=view.active?'none':'';
-  if(id==='plot')for(const key of ['plus','minus','reset'])$(key).hidden=view.active;
+  diagram.style.display=view.active||view.google?'none':'';
+  if(id==='plot'){
+    for(const key of ['plus','minus','reset'])$(key).hidden=view.active||view.google;
+    view.googleButton.textContent=tr('Google マップ','Google Maps');
+    view.googleButton.setAttribute('aria-pressed',view.google);
+    $('googlePreview').hidden=!view.google;
+    if(view.google){
+      hint.textContent=sample?tr('仮の位置・実経路ではありません','Demo locations · Illustrative paths'):
+        tr('計算済み経路を表示','Planned routes');
+      if(googleReady)drawGoogleTrips();
+      return;
+    }
+    if(on.hidden){hint.textContent='';return}
+  }
   hint.textContent=!data?tr('座標または解が不足しています','Missing coordinates or solution'):
     !view.active?tr('地図選択時に表示範囲を OSM に送信','Map tiles reveal the viewed area to OSM'):
     (data.demo?tr('仮の位置・実経路ではありません','Demo locations · Illustrative paths'):

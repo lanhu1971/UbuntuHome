@@ -14,7 +14,7 @@ The two-echelon view runs the SCIP model below at startup. Check that DC1 receiv
 
 Leaflet 1.9.4 runs locally with its [license](../src/web/vendor/leaflet/LICENSE). Selecting OpenStreetMap requests visible tiles from the browser. Test with mock tiles and verify that vehicle and facility filters update overlays, the five demo shipments display quantities, and switching to the diagram preserves solver results. Demo coordinates are for display only.
 
-Google Maps directions links use up to four consecutive legs, sharing the endpoint at each split. Verify that concatenation restores the stop order and that vehicle selection applies to links, KML and overlays. The overlay uses the original leg coordinates without a new route request. Use a mock Maps JavaScript API in routine tests.
+The Google Maps background in Delivery routes follows plan and vehicle selections. Google Maps directions links use up to four consecutive legs, sharing the endpoint at each split. Verify that concatenation restores the stop order and that vehicle selection applies to links, KML and overlays. The overlay uses the original leg coordinates without a new route request. Use a mock Maps JavaScript API in routine tests.
 
 ## Route results and visualization
 

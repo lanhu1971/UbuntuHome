@@ -18,11 +18,11 @@ Switch between time and vehicle cost, select a vehicle to filter its route and s
 
 ### Google Maps
 
-Choose **Google Maps** in Delivery routes for the selected vehicle or all active trips.
+Choose **Google Maps** next to **Diagram** and **OpenStreetMap** to display planned routes directly on the delivery dashboard. **Directions & KML** opens the separate vehicle links and file downloads.
 
 - **Directions** opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started) without a key. It sends stop coordinates and recalculates the roads. Follow numbered links in order. Each has at most three intermediate stops.
 - **KML** saves the calculated geometry for one vehicle for import into My Maps. Missing road geometry falls back to straight lines.
-- **Overlay planned routes** loads Google Maps only after submission of a browser key restricted to the Maps JavaScript API and this site. Use a dedicated browser key. Loading the map may incur charges. The application does not persist the key.
+- **Load Google Maps** loads Google Maps only after submission of a browser key restricted to the Maps JavaScript API and this site. Use a dedicated browser key. Loading the map may incur charges. The application does not persist the key.
 
 ### OpenStreetMap background
 

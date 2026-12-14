@@ -68,6 +68,8 @@ flowchart LR
 
 ## ディレクトリ構成
 
+[MD File一覧と AI 向け開発文書の整理案](docs/markdown-files.md)
+
 ```text
 scm-optimization/
 ├── README.md

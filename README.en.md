@@ -68,6 +68,8 @@ flowchart LR
 
 ## Repository layout
 
+[Markdown file index and proposed organization of AI instructions](docs/markdown-files.en.md)
+
 | Path | Purpose |
 | --- | --- |
 | `src/integrations/` | Google API clients and shared database access |

@@ -126,9 +126,18 @@ D & \text{otherwise}.
 \end{cases}
 ```
 
-The constraints enforce factory capacity, exact customer demand, DC flow conservation, and DC throughput linked to DC opening. <i>B</i><sub>j</sub> is the effective DC capacity. Exact demand fulfillment bounds each DC's outbound flow by total demand <i>D</i>. Use the smaller of the specified capacity and <i>D</i>, or use <i>D</i> when capacity is omitted. Multiple DCs can supply the same customer.
+The first four constraints enforce factory capacity, exact demand fulfillment, flow balance at each DC, and an outbound limit that depends on whether the DC is open. Multiple DCs can supply the same customer.
 
-The implementation limits factory-to-DC shipments to <i>x</i><sub>ij</sub> ≤ min(<i>A</i><sub>i</sub>, <i>B</i><sub>j</sub>) and DC-to-customer shipments to <i>z</i><sub>jk</sub> ≤ min(<i>B</i><sub>j</sub>, <i>d</i><sub>k</sub>), as implied by the model. Binary openings and continuous flows make this a mixed-integer linear program (MILP). [OR-Tools SCIP implementation](../src/FacLoca/scm_solver_examples.py)
+Because the model meets demand exactly, no DC can ship more than total demand `D`. The effective DC capacity `B_j` is the smaller of the specified capacity `C_j` and total demand `D`. If capacity is unspecified, the model uses `D`.
+
+The implementation applies the following bounds implied by these constraints.
+
+| Shipment leg | Shipment bound |
+| --- | --- |
+| Factory → DC | `x_ij ≤ min(A_i, B_j)` |
+| DC → customer | `z_jk ≤ min(B_j, d_k)` |
+
+Binary opening decisions and continuous shipment quantities make this a mixed-integer linear program (MILP). [OR-Tools SCIP implementation](../src/FacLoca/scm_solver_examples.py)
 
 Input JSON includes `factories` (`id`, `capacity`, `fixed_cost`), `distribution_centers` (`id`, optional `capacity`, `fixed_cost`), `customers` (`id`, `demand`), and complete `inbound_unit_cost` and `outbound_unit_cost` matrices. The solver reports open and closed factories and DCs, leg quantities, and cost breakdown. In the Excel reference, C34 is total cost, C35–C38 are the four cost components, D19:D24 and D28:D30 are opening flags, and J19:L24 and J28:L30 are flow variables.
 

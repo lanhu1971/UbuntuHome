@@ -126,9 +126,18 @@ D & \text{otherwise}.
 \end{cases}
 ```
 
-制約式は順に、工場容量、顧客需要の充足、DC の入出荷一致、DC 容量と開閉の連動を表します。 <i>B</i><sub>j</sub> は有効な DC 容量です。全顧客の需要をちょうど満たすため、各 DC の出荷は総需要 <i>D</i> を超えません。容量が指定された場合は小さい方を使い、未指定の場合は <i>D</i> を使います。顧客需要は複数の DC から分割して満たせます。
+最初の4つの制約は順に、工場の生産容量、顧客需要の充足、各 DC の入出荷量の一致、各 DC の開設状況に応じた出荷量の上限を表します。同じ顧客の需要を複数の DC で分担できます。
 
-実装では工場から DC への出荷量に <i>x</i><sub>ij</sub> ≤ min(<i>A</i><sub>i</sub>, <i>B</i><sub>j</sub>)、DC から顧客への出荷量に <i>z</i><sub>jk</sub> ≤ min(<i>B</i><sub>j</sub>, <i>d</i><sub>k</sub>) という上限を設定します。これは上記制約から導かれる上限です。開閉は二値、出荷量は連続のため、このモデルは混合整数線形計画（MILP）です。[OR-Tools SCIP 実装](../src/FacLoca/scm_solver_examples.py)
+全顧客の需要を過不足なく満たすため、各 DC の出荷量は総需要 `D` を超えません。そこで、DC の有効容量 `B_j` には、指定容量 `C_j` と総需要 `D` の小さい方を使います。容量が未指定の場合は総需要 `D` を使います。
+
+実装では、これらの制約から導かれる上限を区間ごとに設定します。
+
+| 輸送区間 | 出荷量の上限 |
+| --- | --- |
+| 工場 → DC | `x_ij ≤ min(A_i, B_j)` |
+| DC → 顧客 | `z_jk ≤ min(B_j, d_k)` |
+
+工場と DC の開設は二値変数、出荷量は連続変数で表すため、このモデルは混合整数線形計画（MILP）です。[OR-Tools SCIP 実装](../src/FacLoca/scm_solver_examples.py)
 
 入力 JSON は `factories`（`id`、`capacity`、`fixed_cost`）、`distribution_centers`（`id`、任意の `capacity`、`fixed_cost`）、`customers`（`id`、`demand`）、全区間の `inbound_unit_cost` と `outbound_unit_cost` です。結果は工場と DC の開設・閉鎖一覧、各区間の出荷量と費用内訳を出力します。Excel 例の C34 が費用合計、C35～C38 が四つの費用、D19:D24 と D28:D30 が開閉、J19:L24 と J28:L30 が出荷量に対応します。
 

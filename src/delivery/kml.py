@@ -15,6 +15,7 @@ def write_kml(path, plan, points, segments):
     # KML stores colour bytes in alpha, blue, green, red order.
     colors = ("ffb27200", "ff0c41c2", "ff785600", "ffed3a7c")
     vehicles = {route["vehicle_id"]: i for i, route in enumerate(plan["routes"])}
+    last = {r["vehicle_id"]: len(r["stops"]) - 1 for r in plan["routes"]}
     for collection in (points, segments):
         for feature in collection["features"]:
             props = feature["properties"]
@@ -26,7 +27,9 @@ def write_kml(path, plan, points, segments):
             description = ET.SubElement(mark, "description")
             coords = geometry["coordinates"]
             if geometry["type"] == "Point":
-                name.text = f'{label} · {props["sequence"]} · {props["name"]}'
+                order = props["sequence"]
+                prefix = "D · " if order in (0, last[vehicle]) else f"{order}．"
+                name.text = f'{prefix}{props["name"]} · {label}'
                 hour, minute = divmod(props["arrival_min"], 60)
                 description.text = f"Arrival {hour:02}:{minute:02}"
                 coords = [coords]

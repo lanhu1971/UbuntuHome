@@ -31,6 +31,9 @@ class DashboardTests(unittest.TestCase):
                 names = xml.findall(".//{*}Point/../{*}name")
                 self.assertEqual(len(names), len(route["stops"]))
                 self.assertTrue(all(route["name"] in n.text for n in names))
+                for index, point in enumerate(names):
+                    prefix = "D · " if index in (0, len(names)-1) else f"{index}．"
+                    self.assertTrue(point.text.startswith(prefix + route["stops"][index]["name"]))
         self.assertEqual(sum(cost["costs"]), cost["plan"]["total_vehicle_cost"])
         self.assertGreater(sum(time["costs"]), sum(cost["costs"]))
         self.assertIn(name, [s["name"] for r in time["plan"]["routes"] for s in r["stops"]])

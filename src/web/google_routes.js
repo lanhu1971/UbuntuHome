@@ -19,6 +19,31 @@ function visibleTrips(){
   return plans[current].plan.routes.map((route,i)=>({route,i})).filter(({route,i})=>
     (focusIndex<0||i===focusIndex)&&(route.stops.length>2||route.distance_m>0));
 }
+function visitLabel(route,index){
+  const name=stopName(route.stops[index]);
+  if(index===0||index===route.stops.length-1)return 'D · '+name;
+  const number=english?index+'. ':String(index).replace(/[0-9]/g,n=>String.fromCharCode(0xff10+Number(n)))+'．';
+  return number+name;
+}
+
+function renderVisitNames(){
+  const list=$('visitNames');
+  list.replaceChildren();
+  for(const {route,i} of visibleTrips()){
+    const line=document.createElement('p');
+    const vehicle=document.createElement('strong');
+    vehicle.textContent=vehicleName(route);
+    vehicle.style.color=color(i);
+    line.append(vehicle);
+    route.stops.slice(1,-1).forEach((stop,index)=>{
+      const label=document.createElement('span');
+      label.textContent=visitLabel(route,index+1);
+      line.append(label);
+    });
+    list.append(line);
+  }
+}
+
 function showGoogleRoutes(){
   const trips=visibleTrips(),{plan,kml}=plans[current];
   $('googleScope').textContent=$(current?'cost':'time').textContent+(sample?tr(' ・ 合成データ（実走行用ではありません）',' · Demo only, not for navigation'):'');
@@ -39,12 +64,12 @@ function showGoogleRoutes(){
       link.href=url.href;
       link.target='_blank';
       link.rel='noopener noreferrer';
-      const start=stopName(route.stops[first]),end=stopName(route.stops[last]);
+      const start=visitLabel(route,first),end=visitLabel(route,last);
       const number=parts.length>1?' '+(j+1)+' / '+parts.length:'';
       link.textContent=tr('道順','Directions')+number+'　'+start+' → '+end+' ↗';
       const part=document.createElement('div');
       part.append(link);
-      const via=route.stops.slice(first+1,last).map(stopName);
+      const via=route.stops.slice(first+1,last).map((_,k)=>visitLabel(route,first+1+k));
       if(via.length){
         const detail=document.createElement('small');
         detail.textContent=tr('経由地　','Via　')+via.join(' → ');
@@ -94,8 +119,8 @@ function drawGoogleTrips(){
       const position={lat:stop.lat,lng:stop.lon};
       bounds.extend(position);
       const depot=j===0||j===route.stops.length-1;
-      overlays.push(new google.maps.Marker({map:googleMap,position,title:stopName(stop),
-        label:{text:(depot?'D':String(j))+' · '+stopName(stop),color:'#102640',
+      overlays.push(new google.maps.Marker({map:googleMap,position,title:visitLabel(route,j),
+        label:{text:visitLabel(route,j),color:'#102640',
           fontSize:'12px',fontWeight:'600',className:'tripLabel'},
         icon:{path:google.maps.SymbolPath.CIRCLE,scale:7,labelOrigin:new google.maps.Point(0,-3),fillColor:depot?'#102640':color(i),
           fillOpacity:1,strokeColor:'white',strokeWeight:2}}));

@@ -81,6 +81,7 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 #googlePreview{padding:0 16px 12px}
 #googleDialog a{color:#155fc4;font-weight:600}
 #googleForm input{padding:9px;max-width:100%}
+#visitNames p{display:flex;gap:5px 12px;flex-wrap:wrap;font-size:13px;overflow-wrap:anywhere}
 #googleCanvas{height:390px;margin-top:12px}
 #googleForm{margin-top:12px}
 .googleRow{border-top:1px solid #dae3eb;padding:12px 0}
@@ -103,7 +104,7 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <p id="googleNotice" data-en="Loading Google Maps may incur charges. Use a browser key restricted to this site. The console does not save the key.">地図の読み込みには料金が発生する場合があります。このサイトに制限したブラウザ用キーを使用してください。キーは保存しません。</p>
 <form id="googleForm"><label>API key <input type="password" autocomplete="off" required></label>
 <button data-en="Load Google Maps">Google マップを読み込む</button></form>
-<p role="status" id="googleStatus"></p><div id="googleCanvas" hidden></div>
+<p role="status" id="googleStatus"></p><div id="googleCanvas" hidden></div><div id="visitNames"></div>
 <button id="retryGoogle" hidden data-en="Reload to change key">キーを変更するため再読み込み</button>
 </div>
 <div id="legend"></div>
@@ -250,6 +251,7 @@ function render(){
   $('comparison').innerHTML=stats.map((v,i)=>'<tr class="'+(i===current?'active':'')+'"><td>'+labels[i]+'</td><td>'+v.active+tr(' 台','')+'</td><td>'+v.km+' km</td><td>'+v.min+minutes+'</td><td>'+v.wait+minutes+'</td><td>'+fmt(v.cost)+' '+unit+'</td></tr>').join('');
   $('note').textContent=(sample?tr('架空の道路網を使ったデモです。','Demo using a synthetic road network.'):routes[0].road_segments?tr('指定道路網の経路です。','Routes follow the supplied road network.'):tr('地点間を直線で結んだ略図です。','Straight lines connect stops in this schematic.'))+' '+(plan.road_attribution||'');
   draw();
+  renderVisitNames();
   if($('googleDialog').open)showGoogleRoutes();
 }
 function draw(){

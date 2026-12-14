@@ -122,7 +122,7 @@ async function syncMap(id){
   on.setAttribute('aria-pressed',view.active);
   off.setAttribute('aria-pressed',!view.active&&!view.google);
   box.hidden=!view.active;
-  diagram.style.display=view.active||view.google?'none':'';
+  diagram.style.display=view.active||(view.google&&googleReady)?'none':'';
   if(id==='plot'){
     for(const key of ['plus','minus','reset'])$(key).hidden=view.active||view.google;
     view.googleButton.textContent=tr('Google マップ','Google Maps');
@@ -131,10 +131,11 @@ async function syncMap(id){
     if(view.google){
       hint.textContent=sample?tr('仮の位置・実経路ではありません','Demo locations · Illustrative paths'):
         tr('計算済み経路を表示','Planned routes');
-      if(googleReady)drawGoogleTrips();
+      if(googleReady)drawGoogleTrips();else prepareGoogleMap();
       return;
     }
     if(on.hidden){hint.textContent='';return}
+    if(!view.active){hint.textContent=tr('外部地図は表示範囲を送信します。Google は課金の可能性があります。','External maps share the area. Google may charge for loads.');return}
   }
   hint.textContent=!data?tr('座標または解が不足しています','Missing coordinates or solution'):
     !view.active?tr('地図選択時に表示範囲を OSM に送信','Map tiles reveal the viewed area to OSM'):

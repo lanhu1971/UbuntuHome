@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from io import BytesIO
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -117,12 +118,22 @@ def main():
         "/leaflet.css": ("text/css", (leaflet / "leaflet.css").read_bytes()),
     }
 
+    # A browser credential must be explicitly configured, separate from Routes.
+    browser_key = os.getenv("GOOGLE_MAPS_BROWSER_KEY", "").strip()
+
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
-            if self.path not in assets:
+            if self.path == "/maps-config":
+                if (self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}"
+                        or self.headers.get("X-SCM-Map") != "browser"):
+                    self.send_error(403)
+                    return
+                mime, content = "application/json", json.dumps({"key": browser_key}).encode()
+            elif self.path not in assets:
                 self.send_error(404)
                 return
-            mime, content = assets[self.path]
+            else:
+                mime, content = assets[self.path]
             self.send_response(200)
             self.send_header("Content-Type", mime + "; charset=utf-8")
             self.send_header("Cache-Control", "no-store")

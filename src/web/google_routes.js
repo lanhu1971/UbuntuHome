@@ -63,14 +63,18 @@ function showGoogleRoutes(){
 function drawGoogleTrips(){
   const canvas=$('googleCanvas');
   const trips=visibleTrips();
-  canvas.hidden=!trips.length;
+  canvas.hidden=false;
+  for(const overlay of overlays)overlay.setMap(null);
+  overlays=[];
   if(!trips.length){
+    const depot=plans[current].plan.routes[focusIndex<0?0:focusIndex].stops[0];
+    if(!googleMap)googleMap=new google.maps.Map(canvas,{streetViewControl:false,maxZoom:18});
+    googleMap.setCenter({lat:depot.lat,lng:depot.lon});
+    googleMap.setZoom(14);
     $('googleStatus').textContent=tr('選択した車両には配送経路がありません。','No trip for this vehicle.');
     return;
   }
   if(!googleMap)googleMap=new google.maps.Map(canvas,{streetViewControl:false,maxZoom:18});
-  for(const overlay of overlays)overlay.setMap(null);
-  overlays=[];
   const bounds=new google.maps.LatLngBounds();
   for(const {route,i} of trips){
     const path=route.road_segments?route.road_segments.flat().map(([lng,lat])=>({lat,lng})):
@@ -94,26 +98,68 @@ function drawGoogleTrips(){
 }
 $('googleRoutes').onclick=showGoogleRoutes;
 $('closeGoogle').onclick=()=>$('googleDialog').close();
+
+let googleState='idle';
+function googleMessage(){
+  const messages={
+    loading:tr('Google マップを読み込んでいます…','Loading Google Maps…'),
+    missing:tr('自動表示には .env の GOOGLE_MAPS_BROWSER_KEY を設定して再起動してください。下の入力欄からも接続できます。',
+      'Set GOOGLE_MAPS_BROWSER_KEY in .env and restart for automatic loading, or enter a browser key below.'),
+    auth:tr('Google の認証に失敗しました。Maps JavaScript API、請求設定、許可サイトを確認してください。',
+      'Google authentication failed. Check Maps JavaScript API, billing and allowed websites.'),
+    error:tr('地図を読み込めません。接続を確認してください。','Map loading failed. Check your connection.')
+  };
+  $('googleStatus').textContent=messages[googleState]||'';
+  $('googleForm').hidden=googleState!=='missing';
+  $('googleNotice').hidden=googleReady;
+  $('retryGoogle').hidden=!['auth','error'].includes(googleState);
+}
+async function prepareGoogleMap(){
+  if(googleState!=='idle'){googleMessage();return}
+  googleState='loading';
+  googleMessage();
+  let key='';
+  if(location.protocol==='http:'&&location.hostname==='127.0.0.1'){
+    try{
+      const response=await fetch('/maps-config',{headers:{'X-SCM-Map':'browser'},cache:'no-store'});
+      if(response.ok)key=(await response.json()).key;
+    }catch{/* Manual key entry remains available. */}
+  }
+  if($('googlePreview').hidden||$('vrpView').hidden){googleState='idle';return}
+  if(key)loadGoogleMap(key);
+  else{googleState='missing';googleMessage()}
+}
+function loadGoogleMap(key){
+  googleState='loading';
+  googleMessage();
+  const script=document.createElement('script');
+  const timer=setTimeout(()=>failure('error'),20000);
+  function failure(reason){
+    clearTimeout(timer);
+    googleReady=false;
+    googleState=reason;
+    $('googleCanvas').hidden=true;
+    if(!$('googlePreview').hidden)$('plot').style.display='';
+    googleMessage();
+  }
+  window.gm_authFailure=()=>failure('auth');
+  script.onerror=()=>failure('error');
+  window.initScmMap=()=>{
+    clearTimeout(timer);
+    if(googleState!=='loading')return;
+    googleState='ready';
+    googleReady=true;
+    googleMessage();
+    if(!$('googlePreview').hidden&&!$('vrpView').hidden)syncMap('plot');
+  };
+  script.src='https://maps.googleapis.com/maps/api/js?loading=async&callback=initScmMap&key='+encodeURIComponent(key);
+  document.head.append(script);
+}
+$('retryGoogle').onclick=()=>location.reload();
 $('googleForm').onsubmit=e=>{
   e.preventDefault();
   const input=e.target.querySelector('input');
-  if(!input.value.trim())return;
-  const script=document.createElement('script');
-  const failure=()=>{
-    googleReady=false;
-    $('googleCanvas').hidden=true;
-    $('googleStatus').textContent=tr('接続できません。キーと参照元の設定を確認し、ページを再読み込みしてください。',
-      'Connection failed. Check the key and referrer settings, then reload the page.');
-  };
-  window.gm_authFailure=failure;
-  script.onerror=failure;
-  window.initScmMap=()=>{
-    googleReady=true;
-    if(!$('googlePreview').hidden&&!$('vrpView').hidden)drawGoogleTrips();
-  };
-  script.src='https://maps.googleapis.com/maps/api/js?loading=async&callback=initScmMap&key='+encodeURIComponent(input.value.trim());
+  const key=input.value.trim();
   input.value='';
-  e.target.hidden=true;
-  $('googleStatus').textContent=tr('読み込み中…','Loading…');
-  document.head.append(script);
+  if(key)loadGoogleMap(key);
 };

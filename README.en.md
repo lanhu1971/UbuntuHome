@@ -22,7 +22,7 @@ Choose **Google Maps** next to **Diagram** and **OpenStreetMap** to display plan
 
 - **Directions** opens [Google Maps](https://developers.google.com/maps/documentation/urls/get-started) without a key. It sends stop coordinates and recalculates the roads. Follow numbered links in order. Each has at most three intermediate stops.
 - **KML** saves the calculated geometry for one vehicle for import into My Maps. Missing road geometry falls back to straight lines.
-- **Load Google Maps** loads Google Maps only after submission of a browser key restricted to the Maps JavaScript API and this site. Use a dedicated browser key. Loading the map may incur charges. The application does not persist the key.
+- For automatic loading on selection, set `GOOGLE_MAPS_BROWSER_KEY` in the local `.env` and restart the server. Restrict this dedicated browser key to Maps JavaScript API and `http://127.0.0.1:8765/*` (adjust for another port). The browser receives this key. The server never substitutes `GOOGLE_MAPS_API_KEY`. Manual entry is available without configuration. Map loads may incur charges. The diagram remains visible if loading fails.
 
 ### OpenStreetMap background
 

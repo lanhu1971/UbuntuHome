@@ -96,11 +96,11 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <section><div class="section"><h2 data-en="Delivery routes">配送ルート</h2><div class="controls"><button id="googleRoutes" data-en="Directions &amp; KML">道順・KML</button><button id="minus" aria-label="縮小">−</button><button id="reset" data-en="Fit">全体</button><button id="plus" aria-label="拡大">＋</button></div></div>
 <svg id="plot" viewBox="0 0 800 420" role="img" aria-label="配送先と車両別の訪問順"></svg>
 <div id="googlePreview" hidden>
-<p data-en="Loading Google Maps may incur charges. Use a browser key restricted to this site. The console does not save the key.">地図の読み込みには料金が発生する場合があります。このサイトに制限したブラウザ用キーを使用してください。キーは保存しません。</p>
+<p id="googleNotice" data-en="Loading Google Maps may incur charges. Use a browser key restricted to this site. The console does not save the key.">地図の読み込みには料金が発生する場合があります。このサイトに制限したブラウザ用キーを使用してください。キーは保存しません。</p>
 <form id="googleForm"><label>API key <input type="password" autocomplete="off" required></label>
 <button data-en="Load Google Maps">Google マップを読み込む</button></form>
 <p role="status" id="googleStatus"></p><div id="googleCanvas" hidden></div>
-</div>
+<button id="retryGoogle" hidden data-en="Reload to change key">キーを変更するため再読み込み</button>
 </div>
 <div id="legend"></div>
 <dialog id="googleDialog" aria-labelledby="googleTitle">

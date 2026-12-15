@@ -64,6 +64,10 @@ python -m src.web
 
 [拠点配置を開く](http://127.0.0.1:8765/#facility-ja) → P-Median で開設数を2に設定 → 容量制約付きに切り替えます。候補は5か所、顧客は12件、総需要は42です。
 
+![図1　容量制約付きの配置案。右側の配分需要を見ると、東拠点は容量16を使い切っています。](images/scm-demo/facility-ja.png)
+
+*図1　容量制約付きの配置案。右側の配分需要を見ると、東拠点は容量16を使い切っています。*
+
 | 計画 | 西 | 北 | 東 | 輸送費 | 開設固定費 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | P-Median・2拠点 | 20 | — | 22 | 567 | 対象外 |
@@ -76,6 +80,10 @@ P-Median の担当量を例題の容量と照合すると、西で5、東で6不
 
 [二段階拠点配置を開く](http://127.0.0.1:8765/#network-ja) → **出荷・需要の入力条件** を開き、次の順で再計算します。初期値に戻す場合は「初期条件に戻す」の後に「再計算」を押します。
 
+![図2　3回目の計算条件。工場 f1 の出荷量は4、dc1 は3、顧客 a の需要は6です。](images/scm-demo/inputs-ja.png)
+
+*図2　3回目の計算条件。工場 f1 の出荷量は4、dc1 は3、顧客 a の需要は6です。*
+
 | 操作 | 総需要 | 固定費合計 | 工場→DC | DC→顧客 | 総費用 |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | 初期状態。顧客 a は7、b は3 | 10 | 29 | 10 | 12 | **51** |
@@ -83,6 +91,10 @@ P-Median の担当量を例題の容量と照合すると、西で5、東で6不
 | 需要9のまま、f1 の指定出荷量を4、dc1 を3に固定 | 9 | 29 | 17 | 15 | **61** |
 
 3案とも最適性が証明されています。需要減少だけの影響は **−4**。同じ総需要9で出荷量を固定した影響は **＋14** です。固定費は変わらず、増えたのは両区間の輸送費です。
+
+![図3　出荷指定後のフローと費用内訳。中央の斜めの矢印は f1 から dc2 への出荷1を示します。](images/scm-demo/network-ja.png)
+
+*図3　出荷指定後のフローと費用内訳。中央の斜めの矢印は f1 から dc2 への出荷1を示します。*
 
 **明細で確かめる点**　指定後は f1 が4を出荷し、dc1 は3しか受け取れません。そこで f1 から dc2 へ1を送ります。この区間の単価は9で、f1 から dc1 への単価1より高くなります。さらに顧客 a は dc1 と dc2 から各3を受け取ります。出荷量を指定する業務上の理由に、追加費用14を上回る価値があるかを検討できます。
 
@@ -92,12 +104,20 @@ P-Median の担当量を例題の容量と照合すると、西で5、東で6不
 
 [配送計画を開く](http://127.0.0.1:8765/#ja) → 「走行時間重視」と「車両費用重視」を切り替えます。中央配送センター発着、配送先12件、総需要24、車両4台の初期計画です。
 
+![図4　車両費用重視の経路。紫の車両03が5件、オレンジの車両04が7件を担当します。](images/scm-demo/delivery-ja.png)
+
+*図4　車両費用重視の経路。紫の車両03が5件、オレンジの車両04が7件を担当します。*
+
 | 計画 | 稼働台数 | 総距離 | 車両03 | 車両04 | 総走行時間 | 車両費用 |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | 走行時間重視 | 2 | 28.6 km | 56分 | 66分 | 122分 | 16,220円 |
 | 車両費用重視 | 2 | 30.8 km | 48分 | 74分 | 122分 | 16,100円 |
 
 車両03は毎分55円、車両04は毎分40円です。稼働車両と固定費が同じまま、単価が低い車両の走行が8分増え、高い車両が8分減っています。差額は **8分 × 15円 ＝ 120円**。一方で距離は2.2 km増えました。距離に比例する費用を別に負担する場合は、時間単価だけで選ぶ前にその影響も検討します。
+
+![図5　計画比較。走行時間は同じ122分ですが、距離と車両費用が変わります。](images/scm-demo/comparison-ja.png)
+
+*図5　計画比較。走行時間は同じ122分ですが、距離と車両費用が変わります。*
 
 この表は制限時間内に得た**実行可能解の一例**です。最適性は未証明で、再計算時には別の経路や値になることがあります。総走行時間には待機や荷下ろしの時間を含めません。車両を選んで訪問表の到着・待機・作業開始・終了を確認してください。
 
@@ -134,9 +154,21 @@ Python calls three Google OR-Tools solvers. CP-SAT chooses open facilities and a
 
 After [setup](../README.en.md), run `python -m src.web` from the repository root. Allow about 20 seconds for startup. The diagrams work without a database or map API key.
 
-1. **[Facility location](http://127.0.0.1:8765/#facility-en) — Can two sites handle demand?** With five candidates and twelve customers, set P-Median to two sites. West receives 20 units and East 22, exceeding capacities of 15 and 16. Transport costs 567. Even the two largest sites provide only 40 units of capacity against demand of 42. Switch to the capacitated model. West handles 14, North 12 and East 16. Transport costs 507 and fixed costs 380, totaling **887**. Both models have proven optima, but only the second includes fixed costs.
-2. **[Two-echelon](http://127.0.0.1:8765/#network-en) — Why can lower demand cost more?** Start with demands of 7 and 3. Reduce customer a to 6 and recalculate with blank shipment fields. Next, keep demand unchanged and fix f1 at 4 and dc1 at 3. A blank lets the solver choose, while zero stops shipments. The table shows proven optima in example cost units.
-3. **[Delivery plan](http://127.0.0.1:8765/#en) — Does equal driving time mean equal cost?** Compare both objectives for twelve stops, demand of 24 and four available vehicles. Two vehicles operated in both runs. Driving time excludes waiting and service. Inspect the schedule to check the full working day.
+#### 1. [Facility location](http://127.0.0.1:8765/#facility-en) — Can two sites handle demand?
+
+With five candidates and twelve customers, set P-Median to two sites. West receives 20 units and East 22, exceeding capacities of 15 and 16. Transport costs 567. Even the two largest sites provide only 40 units of capacity against demand of 42. Switch to the capacitated model. West handles 14, North 12 and East 16. Transport costs 507 and fixed costs 380, totaling **887**. Both models have proven optima, but only the second includes fixed costs.
+
+![Figure 1. The capacitated solution uses all 16 units of capacity at East.](images/scm-demo/facility-en.png)
+
+*Figure 1. The capacitated solution uses all 16 units of capacity at East.*
+
+#### 2. [Two-echelon](http://127.0.0.1:8765/#network-en) — Why can lower demand cost more?
+
+Start with demands of 7 and 3. Reduce customer a to 6 and recalculate with blank shipment fields. Next, keep demand unchanged and fix f1 at 4 and dc1 at 3. A blank lets the solver choose, while zero stops shipments. The table shows proven optima in example cost units.
+
+![Figure 2. The third run fixes f1 at 4 and dc1 at 3 with demand of 6 at customer a.](images/scm-demo/inputs-en.png)
+
+*Figure 2. The third run fixes f1 at 4 and dc1 at 3 with demand of 6 at customer a.*
 
 | Two-echelon run | Demand | Fixed | Plant to DC | DC to customer | Total |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -146,12 +178,28 @@ After [setup](../README.en.md), run `python -m src.web` from the repository root
 
 Lower demand saved 4. Fixed shipments then added 14 at the same demand. One unit now travels from f1 to dc2 at a rate of 9, compared with 1 from f1 to dc1. Each DC sends three units to customer a. Lowering f1 capacity to 2 while fixing shipments at 4 produces a warning and keeps the previous result visible.
 
+![Figure 3. The diagonal arrow shows one unit shipped from f1 to dc2. Total cost is 61.](images/scm-demo/network-en.png)
+
+*Figure 3. The diagonal arrow shows one unit shipped from f1 to dc2. Total cost is 61.*
+
+#### 3. [Delivery plan](http://127.0.0.1:8765/#en) — Does equal driving time mean equal cost?
+
+Compare both objectives for twelve stops, demand of 24 and four available vehicles. Two vehicles operated in both runs. Driving time excludes waiting and service. Inspect the schedule to check the full working day.
+
+![Figure 4. Vehicle 03 serves five stops in purple and Vehicle 04 serves seven in orange.](images/scm-demo/delivery-en.png)
+
+*Figure 4. Vehicle 03 serves five stops in purple and Vehicle 04 serves seven in orange.*
+
 | Delivery run | Distance | Vehicle 03 | Vehicle 04 | Total driving | Cost |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Driving time | 28.6 km | 56 min | 66 min | 122 min | JPY 16,220 |
 | Vehicle cost | 30.8 km | 48 min | 74 min | 122 min | JPY 16,100 |
 
 Moving eight driving minutes from a vehicle costing JPY 55 per minute to one costing JPY 40 saved **JPY 120** with the same fixed charges. Distance rose by 2.2 km. These are feasible solutions from a time-limited search. Optimality is unproven and reruns may differ.
+
+![Figure 5. Both plans take 122 driving minutes, with different distances and vehicle costs.](images/scm-demo/comparison-en.png)
+
+*Figure 5. Both plans take 122 driving minutes, with different distances and vehicle costs.*
 
 ### Evidence and limits
 

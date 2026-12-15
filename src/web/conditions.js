@@ -153,10 +153,20 @@ if(conditions){
   conditions.additions??=[];
 }
 const originalInputs=structuredClone(conditions);
-let adding;
+let adding,editingPlace=null;
 function updateAddTools(){
   const full=conditions.additions.length>=100;
-  const free=Object.keys(conditions.points).length>conditions.additions.filter(a=>a.kind!=='vehicle').length;
+  const places=[...conditions.depots,...conditions.nodes];
+  const target=$('locationTarget'),previous=target.value;
+  target.replaceChildren();
+  for(const place of places){
+    const prefix=conditions.depots.includes(place)?tr('拠点','Depot'):tr('配送先','Stop');
+    target.add(new Option(prefix+' · '+stopName({...place,node_id:place.id})+(place.address?' · '+place.address:''),place.id));
+  }
+  if(previous)target.value=previous;
+  if(target.selectedIndex<0)target.selectedIndex=0;
+  const used=new Set(places.map(p=>p.road));
+  const free=Object.keys(conditions.points).some(k=>!used.has(k));
   $('addVehicle').disabled=full;
   $('addStop').disabled=$('addDepot').disabled=full||!free;
   $('addHint').textContent=full?tr('追加は合計100件までです。','Limit of 100 additions reached.'):
@@ -168,7 +178,7 @@ function chooseRoad(){
   const select=$('addRoad'),map=$('placeMap');
   select.replaceChildren();
   map.replaceChildren();
-  const used=new Set(conditions.additions.map(a=>a.road));
+  const used=new Set([...conditions.depots,...conditions.nodes].filter(p=>p!==editingPlace).map(p=>p.road));
   const points=Object.entries(conditions.points);
   const xs=points.map(([,p])=>p[0]),ys=points.map(([,p])=>p[1]);
   const minX=Math.min(...xs),maxY=Math.max(...ys);
@@ -188,15 +198,25 @@ function chooseRoad(){
     circles.set(key,circle);
     circle.onclick=()=>{select.value=key;select.onchange()};
   }
+  if(editingPlace)select.value=editingPlace.road;
   select.onchange=()=>{
+    showRoutingPoint();
     map.querySelector('.picked')?.classList.remove('picked');
     circles.get(select.value)?.classList.add('picked');
   };
   select.onchange();
 }
 
-function openAddition(kind){
+function openAddition(kind,place=null){
   adding=kind;
+  editingPlace=place;
+  resetPicker();
+  $('placeAddress').value=place?.address||'';
+  $('applyPlace').textContent=place?tr('変更を反映','Apply changes'):tr('追加','Add');
+  $('addName').parentElement.hidden=Boolean(place);
+  $('addName').disabled=Boolean(place);
+  $('placeHours').hidden=Boolean(place);
+  $('roadOptions').hidden=!Object.keys(conditions.points).length;
   const vehicle=kind==='vehicle',depot=kind==='depot';
   $('addTitle').textContent=vehicle?tr('車両追加','Add vehicle'):depot?tr('拠点追加','Add depot'):tr('配送先追加','Add stop');
   $('addHelp').textContent=vehicle?tr('容量と費用の初期値は前回の計画の1台目と同じです。追加後に変更できます。','Capacity and rates default to the first vehicle in the last plan. Adjust them after adding.'):
@@ -207,12 +227,27 @@ function openAddition(kind){
   $('addStart').disabled=$('addEnd').disabled=vehicle;
   $('addStart').value='08:00';
   $('addEnd').value='17:00';
-  if(!vehicle)chooseRoad();
+  if(place){
+    $('addTitle').textContent=stopName({...place,node_id:place.id})+tr(' ・ 住所と位置',' · Address and location');
+    $('addHelp').textContent=$('roadOptions').hidden?tr('行列のみの場合は住所だけ変更できます。','Only the address is editable without road points.'):'';
+  }
+  if(!vehicle&&!$('roadOptions').hidden)chooseRoad();
   $('addDialog').showModal();
 }
 
 function addItem(event){
   event.preventDefault();
+  const address=$('placeAddress').value.trim();
+  if(editingPlace){
+    editingPlace.address=address;
+    if(!$('roadOptions').hidden)editingPlace.road=$('addRoad').value;
+    const spec=conditions.additions.find(a=>a.kind!=='vehicle'&&a.name===editingPlace.name);
+    if(spec)spec.road=editingPlace.road;
+    updateAddTools();
+    editStatus('dirty');
+    $('addDialog').close();
+    return;
+  }
   const name=$('addName').value.trim(),fleet=conditions.vehicles;
   const places=[...conditions.depots,...conditions.nodes];
   const vehicle=adding==='vehicle';
@@ -232,7 +267,7 @@ function addItem(event){
       return;
     }
     Object.assign(addition,{road:$('addRoad').value,start,end});
-    const item={name,id:Math.max(...places.map(p=>p.id))+1,tw_start:start,tw_end:end};
+    const item={name,address,road:addition.road,id:Math.max(...places.map(p=>p.id))+1,tw_start:start,tw_end:end};
     if(adding==='depot')conditions.depots.push(item);
     else conditions.nodes.push({...item,selected:true,demand:1,service_time:10,paired:null});
   }
@@ -250,6 +285,10 @@ function addItem(event){
 }
 
 if(conditions){
+  $('editLocation').onclick=()=>{
+    const place=[...conditions.depots,...conditions.nodes].find(p=>p.id===Number($('locationTarget').value));
+    openAddition('edit',place);
+  };
   $('addVehicle').onclick=()=>openAddition('vehicle');
   $('addDepot').onclick=()=>openAddition('depot');
   $('addStop').onclick=()=>openAddition('stop');
@@ -286,7 +325,8 @@ if(conditions){
     editStatus('busy');
     try{
       const response=await fetch('/solve',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({nodes,vehicles,additions:conditions.additions})});
+        body:JSON.stringify({nodes,vehicles,additions:conditions.additions,
+          locations:[...conditions.depots,...conditions.nodes].map(({id,address,road})=>({id,address,road}))})});
       if(!response.ok)return editStatus(editMessages[response.status]?response.status:'failed');
       const {path}=await response.json();
       location.assign(path+(current?'#cost-':'#')+tr('ja','en'));

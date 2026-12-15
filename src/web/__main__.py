@@ -102,6 +102,8 @@ def dashboard(scenario, geometry=None, *, sample=False, facility=None, network_m
     template = template.replace("__MAPS_JS__", maps)
     routes_js = Path(__file__).with_name("google_routes.js").read_text(encoding="utf-8")
     template = template.replace("__GOOGLE_ROUTES_JS__", routes_js)
+    picker = Path(__file__).with_name("location_picker.js").read_text(encoding="utf-8")
+    template = template.replace("__LOCATION_PICKER_JS__", picker)
     editor = Path(__file__).with_name("conditions.js").read_text(encoding="utf-8")
     template = template.replace("__CONDITIONS_JS__", editor)
     return template.replace("__SCM_DATA__", data.replace("<", r"\u003c")).encode()
@@ -122,6 +124,7 @@ def main():
     if args.scenario:
         scenario = json.loads(args.scenario.read_text(encoding="utf-8"))
         geometry = None
+        original_arcs = scenario.get("forbidden_arcs", [])
         if args.road_network:
             network = json.loads(args.road_network.read_text(encoding="utf-8"))
             scenario, geometry = with_road_network(scenario, network, include_geometry=True)
@@ -136,7 +139,9 @@ def main():
         return dashboard(data, roads, sample=not args.scenario, results=results,
                          editor_data=editor_data)
 
-    points = available_points(scenario, network) if not args.html else {}
+    points = available_points(scenario, network, include_used=True) if not args.html else {}
+    if args.road_network:
+        scenario = scenario | {"_input_arcs": original_arcs}
     editor = conditions(scenario) | {"points": points, "additions": []} if not args.html else None
     if not args.scenario and editor:
         page = make_page(*select_network(scenario, geometry, set(), editor))

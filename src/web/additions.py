@@ -5,13 +5,13 @@ from ..road_network.matrix import road_point
 from .conditions import apply_conditions
 
 
-def available_points(scenario, network):
+def available_points(scenario, network, *, include_used=False):
     if not network or not network.get("coordinates"):
         return {}
     occupied = {n["road_node_id"] for n in scenario["nodes"]}
     connected = {edge[key] for edge in network["edges"] for key in ("from", "to")}
     return {key: road_point(point) for key, point in network["coordinates"].items()
-            if key in connected and key not in occupied}
+            if key in connected and (include_used or key not in occupied)}
 
 
 def valid_name(value):
@@ -19,7 +19,7 @@ def valid_name(value):
             and all(c.isprintable() or c == "　" for c in value))
 
 
-def expand(scenario, geometry, network, points, additions):
+def expand(scenario, points, additions):
     if not isinstance(additions, list) or len(additions) > 100:
         raise ValueError("Invalid additions")
     nodes = list(scenario["nodes"])
@@ -58,9 +58,7 @@ def expand(scenario, geometry, network, points, additions):
                           demand=0, service_time=0, tw_start=start, tw_end=end))
         next_node += 1
     data = scenario | {"nodes": nodes, "depot_ids": depots, "vehicles": vehicles}
-    if used:
-        return with_road_network(data, network, include_geometry=True)
-    return data, geometry
+    return data, bool(used)
 
 
 def prepare_run(scenario, geometry, network, points, request):
@@ -70,8 +68,46 @@ def prepare_run(scenario, geometry, network, points, request):
     additions = edits.pop("additions", [])
     if not isinstance(additions, list):
         raise ValueError("Invalid additions")
-    if additions:
-        scenario, geometry = expand(scenario, geometry, network, points, additions)
+    original_count = len(scenario["nodes"])
+    scenario, rebuild = expand(scenario, points, additions)
+    changes = edits.pop("locations", [])
+    if not isinstance(changes, list):
+        raise ValueError("Invalid locations")
+    nodes = {n["id"]: n.copy() for n in scenario["nodes"]}
+    seen = set()
+    moved = set()
+    for change in changes:
+        if not isinstance(change, dict) or change.keys() != {"id", "address", "road"}:
+            raise ValueError("Invalid location fields")
+        key, address, road = change["id"], change["address"], change["road"]
+        if type(key) is not int or key not in nodes or key in seen:
+            raise ValueError("Invalid location ID")
+        seen.add(key)
+        if (not isinstance(address, str) or len(address) > 240
+                or any(not c.isprintable() and c != "　" for c in address)):
+            raise ValueError("Invalid address")
+        node = nodes[key]
+        node["address"] = address.strip()
+        if road != node.get("road_node_id"):
+            if not isinstance(road, str) or road not in points:
+                raise ValueError("Unknown road point")
+            node["road_node_id"] = road
+            node["lon"], node["lat"] = points[road]
+            moved.add(key)
+    scenario = scenario | {"nodes": list(nodes.values())}
+    if rebuild or moved:
+        occupied = set()
+        for i, node in enumerate(nodes.values()):
+            if i < original_count and node["id"] not in moved:
+                occupied.add(node["road_node_id"])
+        for i, node in enumerate(nodes.values()):
+            if i >= original_count or node["id"] in moved:
+                if node["road_node_id"] in occupied:
+                    raise ValueError("Occupied road point")
+                occupied.add(node["road_node_id"])
+        if "_input_arcs" in scenario:
+            scenario["forbidden_arcs"] = scenario["_input_arcs"]
+        scenario, geometry = with_road_network(scenario, network, include_geometry=True)
     data, roads, form = apply_conditions(scenario, edits, geometry)
     form.update(points=points, additions=additions)
     return data, roads, form

@@ -183,6 +183,7 @@ function googleMessage(){
     error:tr('地図を読み込めません。接続を確認してください。','Map loading failed. Check your connection.')
   };
   $('googleStatus').textContent=messages[googleState]||'';
+  if(typeof pickerReady==="function")pickerReady();
   $('googleForm').hidden=googleState!=='missing';
   $('googleNotice').hidden=googleReady;
   $('retryGoogle').hidden=!['auth','error'].includes(googleState);
@@ -198,7 +199,7 @@ async function prepareGoogleMap(){
       if(response.ok)key=(await response.json()).key;
     }catch{/* Manual key entry remains available. */}
   }
-  if($('googlePreview').hidden||$('vrpView').hidden){googleState='idle';return}
+  if((typeof pickerRequested==='undefined'||!pickerRequested)&&($('googlePreview').hidden||$('vrpView').hidden)){googleState='idle';return}
   if(key)loadGoogleMap(key);
   else{googleState='missing';googleMessage()}
 }

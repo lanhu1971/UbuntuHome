@@ -13,11 +13,14 @@ def conditions(scenario):
     for pair in scenario.get("pickup_deliveries", []):
         a, b = pair["pickup_id"], pair["delivery_id"]
         paired[a], paired[b] = b, a
+    def location(node):
+        return {"address": node.get("address", ""), "road": node.get("road_node_id")}
+
     return {
-        "depots": [{k: n[k] for k in ("id", "name", "tw_start", "tw_end")}
+        "depots": [{k: n[k] for k in ("id", "name", "tw_start", "tw_end")} | location(n)
                    for n in scenario["nodes"] if n["id"] in depots],
         "nodes": [{k: n[k] for k in ("name", "id", *NODE_FIELDS)}
-                  | {"paired": paired.get(n["id"]), "selected": True}
+                  | location(n) | {"paired": paired.get(n["id"]), "selected": True}
                   for n in scenario["nodes"] if n["id"] not in depots],
         "vehicles": [{k: v[k] for k in ("name", "id", *VEHICLE_FIELDS)}
                      for v in scenario["vehicles"]],

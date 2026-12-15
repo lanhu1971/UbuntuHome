@@ -174,3 +174,40 @@ class AdditionTests(unittest.TestCase):
         request["additions"].append(self.stop)
         with self.assertRaises(ValueError):
             prepare_run(data, None, None, {}, request)
+
+    def test_change_depot_and_stop_locations(self):
+        self.points = available_points(self.data, self.network, include_used=True)
+        self.request["locations"] = [
+            dict(id=1, address="Depot address", road="0-0"),
+            dict(id=2, address="Customer address", road="0-1"),
+        ]
+        data, geometry, form = self.prepare()
+        self.assertEqual(data["distance_m"][0][1], 550)
+        self.assertEqual(data["duration_s"][0][1], 150)
+        self.assertEqual(geometry[0][1], [self.points["0-0"], self.points["0-1"]])
+        self.assertEqual(form["depots"][0]["address"], "Depot address")
+        self.assertEqual(form["nodes"][0]["road"], "0-1")
+        self.assertEqual(self.data["nodes"][0]["road_node_id"], "7-4")
+        self.assertNotIn("address", self.data["nodes"][0])
+
+    def test_address_only_without_network(self):
+        path = Path(__file__).parent / "fixtures" / "delivery_objective_comparison.json"
+        data = json.loads(path.read_text())
+        edits = inputs(data)
+        edits["locations"] = [dict(id=3, address="New address", road=None)]
+        updated, _, form = prepare_run(data, None, None, {}, edits)
+        self.assertEqual(updated["distance_m"], data["distance_m"])
+        self.assertEqual(form["nodes"][0]["address"], "New address")
+        edits["locations"][0]["road"] = "0-0"
+        with self.assertRaises(ValueError):
+            prepare_run(data, None, None, {}, edits)
+
+    def test_reject_invalid_moves(self):
+        self.points = available_points(self.data, self.network, include_used=True)
+        change = dict(id=2, address="Example", road="0-0")
+        for edits in ([change, change], [change | {"road": "7-4"}],
+                      [change | {"road": "unknown"}], [change | {"address": "a"*241}],
+                      [change | {"id": 99}], [change | {"lat": 0}]):
+            self.request["locations"] = edits
+            with self.subTest(edits=edits), self.assertRaises(ValueError):
+                self.prepare()

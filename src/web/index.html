@@ -142,6 +142,15 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 #addDialog button[type=submit]{background:#155fc4;color:white}
 #addTools button{color:#155fc4}
 #addTools button:disabled{color:#78889c;cursor:default}
+#pickerCanvas{height:265px;border-radius:8px;background:#eef4fa}
+#addDialog [hidden]{display:none}
+#addDialog form,#placeOptions,#roadOptions{min-width:0}
+#addDialog select{max-width:100%}
+#roadOptions{display:grid;gap:9px}
+#pickerStatus{color:#155fc4}
+#editLocation{color:#155fc4}
+#locationTarget{max-width:65vw}
+#stops small{display:block;white-space:normal;overflow-wrap:anywhere;max-width:320px}
 </style>
 <header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
 <nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a><a id="networkLink" data-en="Two-echelon">二段階拠点配置</a></nav>
@@ -156,6 +165,9 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <button type="button" id="addDepot" data-en="+ Depot">＋ 拠点追加</button>
 <button type="button" id="addStop" data-en="+ Stop">＋ 配送先追加</button></div>
 <small class="muted" id="addHint"></small></div>
+<div class="section"><label><strong data-en="Address and location">住所・位置</strong>　
+<select id="locationTarget"></select></label>
+<button type="button" id="editLocation" data-en="Edit address or location">住所・位置を変更</button></div>
 <div class="section"><label><strong data-en="Delivery center">配送センター</strong>　
 <select id="allDepots"></select></label>
 <span class="muted" data-en="Applies to all starts and returns. Override individual vehicles below.">全車両の出発・帰着に適用します。車両別に下の表で変更できます。</span></div>
@@ -173,14 +185,24 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <h2 id="addTitle"></h2>
 <label><span data-en="Name">名称</span><input id="addName" maxlength="80" required autofocus></label>
 <div id="placeOptions">
+<label><span data-en="Address (optional)">住所（任意）</span><input id="placeAddress" maxlength="240" autocomplete="off"></label>
+<small data-en="Editing the address alone leaves the routing point unchanged.">住所の入力だけでは計算地点は変わりません。</small>
+<div id="roadOptions">
+<div class="controls"><button type="button" id="openPicker" data-en="Choose on Google Maps">Google マップで選択</button>
+<button type="button" id="searchAddress" data-en="Search address on Google">Google で住所検索</button></div>
+<small class="muted" data-en="Map loads and searches may incur charges. Search sends the address to Google. Routes use the selected network point.">地図の読み込み・検索は課金される場合があります。検索時に住所を Google に送信します。計算には選択した道路地点を使います。</small>
+<div id="pickerCanvas" hidden></div>
+<span id="pickerStatus" role="status"></span>
+<button type="button" id="confirmRoad" hidden></button>
 <label><span data-en="Road point · Latitude, longitude">道路上の地点 ・ 緯度、経度</span><select id="addRoad"></select></label>
 <svg id="placeMap" viewBox="0 0 480 248" aria-hidden="true"></svg>
 <small class="muted" data-en="Blue points are available. Orange marks your selection. North is up.">青は追加可能な地点、オレンジは選択中の地点です。上が北です。</small>
-<div class="controls"><label><span data-en="From">開始</span><input type="time" id="addStart" required></label>
+</div>
+<div id="placeHours" class="controls"><label><span data-en="From">開始</span><input type="time" id="addStart" required></label>
 <label><span data-en="Until">終了</span><input type="time" id="addEnd" required></label></div>
 </div>
 <small id="addHelp" class="muted"></small><span id="addError" role="alert"></span>
-<div class="controls"><button type="submit" data-en="Add">追加</button>
+<div class="controls"><button type="submit" id="applyPlace">追加</button>
 <button type="button" id="cancelAdd" data-en="Cancel">キャンセル</button></div>
 </form></dialog>
 <p class="muted" id="runNote" hidden><span data-en="Recalculated · Latest 8 runs kept until server restart.">再計算済み ・ 直近8件をサーバー終了まで保持します。</span> <a id="baseline" href="/" data-en="Initial plan">初期計画に戻る</a></p>
@@ -314,6 +336,7 @@ function render(){
   const minutes=tr(' 分',' min');
   const labels=[$('time').textContent,$('cost').textContent];
   const {plan,costs}=plans[current],routes=plan.routes,t=stats[current];
+  const addresses=new Map([...originalInputs?.depots||[],...originalInputs?.nodes||[]].map(p=>[p.id,p.address]));
   const centers=new Set(routes.flatMap(r=>[stopName(r.stops[0]),stopName(r.stops.at(-1))]));
   $('source').textContent=(sample?tr('合成データ','Demo data'):tr('指定シナリオ','Custom scenario'))+
     ' ・ '+[...centers].join(' / ')+
@@ -337,7 +360,7 @@ function render(){
     $('list').append(item);
     if(focusIndex>=0&&focusIndex!==i)return;
     if(count||r.distance_m)legend.push('<span><i class="dot" style="--c:'+c+'"></i>'+name+'</span>');
-    r.stops.forEach((s,j)=>stops.push('<tr><td><i class="dot" style="--c:'+c+'"></i>'+name+'</td><td>'+esc(stopName(s))+'</td><td>'+
+    r.stops.forEach((s,j)=>stops.push('<tr><td><i class="dot" style="--c:'+c+'"></i>'+name+'</td><td>'+esc(stopName(s))+(addresses.get(s.node_id)?'<small>'+esc(addresses.get(s.node_id))+'</small>':'')+'</td><td>'+
       (j===0?tr('出発','Start'):j===r.stops.length-1?tr('帰着','End'):j)+'</td><td>'+clock(s.arrival_min)+'</td><td>'+s.wait_min+minutes+'</td><td>'+
       clock(s.start_min)+'</td><td>'+clock(s.end_min)+'</td><td>'+s.demand+'</td></tr>'));
   });
@@ -402,6 +425,7 @@ __FACILITY_JS__
 __NETWORK_JS__
 __MAPS_JS__
 __GOOGLE_ROUTES_JS__
+__LOCATION_PICKER_JS__
 __CONDITIONS_JS__
 window.addEventListener('hashchange',changeLanguage);
 changeLanguage();

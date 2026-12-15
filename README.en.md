@@ -24,9 +24,17 @@ Select stops, change demand, service minutes or service start windows (HH:MM), a
 
 - Choose **+ Vehicle**, enter a name and set the capacity, rates and depots in the table. Capacity and rates default to those of the first vehicle in the previous plan.
 - Choose **+ Depot** or **+ Stop**, enter a name and select a blue point on the diagram or a location from the list. Set depot hours or the service start window. Assign the new depot to vehicles to use it. Edit demand and service time in the stop table.
-- Add up to 100 items in total. Locations require unused points in a road network with coordinates. There is no address lookup. Matrix-only scenarios support vehicle additions. Recalculated plans retain additions without writing to the input file or database.
+- Add up to 100 items in total. Locations require unused points in a road network with coordinates. Matrix-only scenarios support vehicle additions. Recalculated plans retain additions without writing to the input file or database.
 
 Select **Recalculate both plans**. OR-Tools solves for driving time and vehicle cost in about 20 seconds. Check the routes, KPIs and schedule, then reopen the inputs to try another selection. If no plan is found, the previous results and your edits stay visible. The server holds the latest eight successful runs in memory until restart. Open **Initial plan** to return to the startup conditions. Standalone HTML is read-only.
+
+### Depot and stop addresses
+
+In **Delivery inputs → Address and location**, choose a depot or stop and click **Edit address or location**. Enter the address manually, apply the change and recalculate both plans to show it in the schedule. Editing text alone leaves the routing point unchanged. Matrix-only scenarios allow address edits only.
+
+With a georeferenced road network, select a point from the diagram or list. Alternatively, use **Choose on Google Maps** and click the map or use **Search address on Google**. Review the distance to the nearest available network point and click **Use road point** before applying. The synthetic demo grid covers only part of the Osaka area. Calculations use network points. The application does not store Google search results.
+
+Map loads and searches may incur charges. Search sends the entered address to Google. Allow Maps JavaScript API on the browser key. For address search, also enable the [Geocoding API](https://developers.google.com/maps/documentation/javascript/geocoding) in the same project and allow it on the key.
 
 ### Google Maps
 
@@ -36,7 +44,7 @@ Choose **Google Maps** next to **Diagram** and **OpenStreetMap** to display plan
 - Select **Print / Save PDF** in the trip tab to print the vehicle name, distance and full stop list with scheduled times from departure to return. The map is omitted. Choose Save as PDF in the browser print dialog to create a PDF.
 - **Recalculate in Google Maps** sends coordinates to [Google Maps](https://developers.google.com/maps/documentation/urls/get-started) in groups of up to three intermediate stops. Google chooses its own place names and roads.
 - **KML** saves the calculated geometry for one vehicle for import into My Maps. Missing road geometry falls back to straight lines.
-- For automatic loading on selection, set `GOOGLE_MAPS_BROWSER_KEY` in the local `.env` and restart the server. Restrict this dedicated browser key to Maps JavaScript API and `http://127.0.0.1:8765/*` (adjust for another port). The browser receives this key. The server never substitutes `GOOGLE_MAPS_API_KEY`. Manual entry is available without configuration. Map loads may incur charges. The diagram remains visible if loading fails.
+- For automatic loading on selection, set `GOOGLE_MAPS_BROWSER_KEY` in the local `.env` and restart the server. Restrict this dedicated browser key to the APIs used (Maps JavaScript API and, for address search, Geocoding API) and `http://127.0.0.1:8765/*` (adjust for another port). The browser receives this key. The server never substitutes `GOOGLE_MAPS_API_KEY`. Manual entry is available without configuration. Map loads may incur charges. The diagram remains visible if loading fails.
 
 ### OpenStreetMap background
 

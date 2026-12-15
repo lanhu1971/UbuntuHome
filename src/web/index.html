@@ -151,6 +151,20 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 #editLocation{color:#155fc4}
 #locationTarget{max-width:65vw}
 #stops small{display:block;white-space:normal;overflow-wrap:anywhere;max-width:320px}
+#networkEditor{background:white;border:1px solid #dce4ee;border-radius:12px;margin-top:16px}
+#networkEditor summary{padding:14px 18px;color:#155fc4;font-weight:700;cursor:pointer}
+#networkEditor fieldset{min-width:0;margin:0;padding:0;border:0}
+#networkEditor input{font:inherit;width:96px;padding:6px;border-radius:6px;border:1px solid #bdccdd}
+#networkEditor fieldset:disabled{opacity:.65}
+#networkEditor td,#networkEditor th{padding:6px 10px;text-align:left}
+#networkEditor .scroll{max-height:300px}
+#networkTables{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:14px}
+#networkTables>div{min-width:0}
+#networkTables h3{font-size:15px;margin:0 0 8px}
+#networkSolve{background:#155fc4;color:white}
+#networkMessage{color:#155fc4}
+#networkMessage.error{color:#b42318}
+@media(max-width:1050px){#networkTables{grid-template-columns:1fr}}
 </style>
 <header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
 <nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a><a id="networkLink" data-en="Two-echelon">二段階拠点配置</a></nav>
@@ -263,6 +277,17 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <div class="row"><div><h1 data-en="Two-echelon facility location">二段階拠点配置</h1>
 <p class="muted" id="networkStatus"></p></div>
 <button id="networkSave" data-en="↓ Result JSON">↓ 結果 JSON</button></div>
+<details id="networkEditor" hidden>
+<summary><span data-en="Shipment and demand inputs">出荷・需要の入力条件</span>　<span class="tag" id="networkTotals"></span></summary>
+<form id="networkForm"><fieldset id="networkFields">
+<div class="section muted" data-en="Leave fixed shipments blank to optimize. Enter 0 to prevent shipments. A blank DC capacity uses total demand.">指定出荷量が空欄なら自動で最適化します。0 は出荷なし、DC の上限が空欄なら総需要が上限です。</div>
+<div id="networkTables"></div>
+<div class="section"><div class="controls">
+<button type="submit" id="networkSolve" data-en="Recalculate">再計算</button>
+<button type="button" id="networkUndo" data-en="Discard edits">変更を取り消す</button>
+<button type="button" id="networkReset" data-en="Restore initial inputs">初期条件に戻す</button></div>
+<span id="networkMessage" role="status"></span></div>
+</fieldset></form></details>
 <div class="cards" id="networkMetrics"></div>
 <div class="workspace">
 <section><div class="section"><h2 data-en="Shipment flows">出荷フロー</h2>

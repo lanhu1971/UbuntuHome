@@ -14,6 +14,15 @@ The independent facility tab runs the single-stage CP-SAT models below at startu
 
 The two-echelon view runs the SCIP model below at startup. Check that DC1 receives and ships 6, DC2 receives and ships 4, customer a receives 6 + 1 and customer b receives 3. The four costs sum to 51. A DC filter changes only the detail rows. When no solution is available the view omits flows and displays no cost value.
 
+The local editor posts capacities, optional fixed shipments and demands to `/network/solve`. IDs, fixed costs and transport rates stay unchanged. The optional `fixed_shipment` field on a factory or DC fixes total outbound flow. For specified factories and DCs, respectively, add the following equalities to the existing MILP. Omitted fields impose no equality. The objective, flow conservation and capacity constraints still apply.
+
+```math
+\sum_{j\in J} x_{ij}=s_i,\qquad
+\sum_{k\in K} z_{jk}=t_j
+```
+
+Here `s_i` and `t_j` are the specified factory and DC quantities. In the demo, fixing f1 at 4 and dc1 at 3 and changing demand for a to 6 yields a proven optimum of 61. If a new solve fails, keep the previous result and flag the unapplied changes.
+
 Leaflet 1.9.4 runs locally with its [license](../src/web/vendor/leaflet/LICENSE). Selecting OpenStreetMap requests visible tiles from the browser. Test with mock tiles and verify that vehicle and facility filters update overlays, the five demo shipments display quantities, and switching to the diagram preserves solver results. Demo coordinates are for display only.
 
 The Google Maps background in Delivery routes follows plan and vehicle selections. The labeled SCM tab preserves the complete vehicle trip and schedule using the objective and vehicle index in the URL fragment. External Google Maps directions links use up to four consecutive legs, sharing the endpoint at each split. Markers show the visit number and stop name. Links display endpoint and waypoint names while retaining the original coordinates in the URL. Verify that concatenation restores the stop order and that vehicle selection applies to links, KML and overlays. The overlay uses the original leg coordinates without a new route request. Only the local server supplies the dedicated browser key on selection. Standalone HTML omits it. Mock automatic loading, manual entry and authentication failure with diagram fallback.

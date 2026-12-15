@@ -58,6 +58,10 @@ Select [Facility location](http://127.0.0.1:8765/#facility-en) to switch between
 
 Open [Two-echelon](http://127.0.0.1:8765/#network-en) to see factory → DC → customer flows, site decisions, costs and shipment quantities. Filter details by DC, hide closed sites or download the complete result. The default example uses `tests/fixtures/two_echelon_scenario.json`. Supply another file of the same format with `python -m src.web --two-echelon path/to/scenario.json`. This tab is independent of the routing and single-stage inputs.
 
+On the local server, open **Shipment and demand inputs**. Edit factory and DC capacities and customer demand. Leave **Fixed shipment** blank to optimize each site's total outbound quantity, or enter an exact amount (including zero). An empty DC capacity uses total demand. Quantities can be fractional. Total demand must be positive.
+
+Select **Recalculate** to update the flow diagram, costs, shipment details and downloadable result. If no solution is found, the previous result and your edits remain visible. **Discard edits** restores the last solved inputs. **Restore initial inputs** loads the startup values for the next solve. Edits apply only to this page and are lost on reload.
+
 ## Development environment
 
 | Item | Verified value |

@@ -1,4 +1,4 @@
-const {input:networkInput,result:networkResult}=networkModel;
+let {input:networkInput,result:networkResult}=networkModel;
 const dcFilter=$('dcFilter');
 dcFilter.add(new Option('',''));
 for(const id of networkResult.open_distribution_centers||[])dcFilter.add(new Option(id,id));
@@ -21,6 +21,7 @@ function renderLegs(){
 }
 
 function renderNetwork(){
+  if(conditions)refreshNetworkEditor();
   const r=networkResult,d=networkInput;
   const solved=!!r.costs;
   const status={OPTIMAL:tr('最適性を証明済み','Proven optimal'),FEASIBLE:tr('実行可能解・最適性未証明','Feasible · Optimality not proven'),
@@ -92,4 +93,138 @@ function drawFlow(){
   });
   $('flow').setAttribute('viewBox','0 0 820 '+height);
   $('flow').innerHTML=links.concat(labels,boxes).join('');
+}
+
+const quantityGroups=['factories','distribution_centers','customers'];
+const quantityRows={};
+let networkState='ready';
+
+function populateNetworkEditor(source){
+  $('networkTables').replaceChildren();
+  for(const group of quantityGroups){
+    const section=document.createElement('div');
+    section.innerHTML='<h3></h3><div class="scroll"><table><thead><tr></tr></thead><tbody></tbody></table></div>';
+    $('networkTables').append(section);
+    const fields=group==='customers'?['demand']:['capacity','fixed_shipment'];
+    const table=section.querySelector('table');
+    const head=table.tHead.rows[0];
+    for(let i=0;i<fields.length+2;i++)head.append(document.createElement('th'));
+    quantityRows[group]=source[group].map(item=>{
+      const row=table.tBodies[0].insertRow();
+      row.insertCell().textContent=item.id;
+      const inputs={};
+      for(const key of fields){
+        const input=document.createElement('input');
+        input.type='number';
+        input.min=0;
+        input.max=1e12;
+        input.step='any';
+        input.required=key==='demand'||(group==='factories'&&key==='capacity');
+        input.value=item[key]??'';
+        row.insertCell().append(input);
+        inputs[key]=input;
+      }
+      row.insertCell();
+      return inputs;
+    });
+  }
+  refreshNetworkEditor();
+}
+
+function readQuantities(){
+  return Object.fromEntries(quantityGroups.map(group=>[group,quantityRows[group].map(row=>
+    Object.fromEntries(Object.entries(row).map(([key,input])=>[key,input.value===''?null:input.valueAsNumber]))
+  )]));
+}
+
+function networkFeedback(){
+  const edits=readQuantities();
+  const demand=sum(edits.customers.map(row=>row.demand));
+  $('networkTotals').textContent=tr('入力総需要 ','Input demand ')+fmt(demand);
+  const messages={
+    ready:['',''],
+    dirty:['未反映の変更があります。結果は前回の計算です。','Pending edits. Results show the last solve.'],
+    busy:['SCIP で計算中…','Solving with SCIP…'],
+    done:['再計算しました。','Results updated.'],
+    empty:['総需要を正の値にしてください。','Total demand must be positive.'],
+    invalid:['入力値を確認してください。','Check input values.'],
+    conflict:['出荷上限・指定出荷量と顧客需要が両立しません。','Shipment limits or fixed quantities conflict with demand.'],
+    unavailable:['実行可能解を確認できませんでした。','No feasible solution was confirmed.'],
+    locked:['別の計算が進行中です。少し待って再試行してください。','Another solve is running. Try again shortly.'],
+    failed:['再計算できません。サーバーを確認してください。','Recalculation failed. Check the server.']
+  };
+  const error=!['ready','dirty','busy','done'].includes(networkState);
+  $('networkMessage').classList.toggle('error',error);
+  $('networkMessage').textContent=tr(...messages[networkState])+
+    (error?tr(' 表示結果は変更されていません。',' Displayed results are unchanged.'):'');
+}
+
+function refreshNetworkEditor(){
+  const titles=[tr('工場','Factories'),tr('物流センター','Distribution centers'),tr('顧客','Customers')];
+  quantityGroups.forEach((group,index)=>{
+    const section=$('networkTables').children[index];
+    section.querySelector('h3').textContent=titles[index];
+    const labels=index===2?[tr('需要','Demand')]:[tr('出荷上限','Capacity'),tr('指定出荷量','Fixed shipment')];
+    const headings=['ID',...labels,tr('計算済み出荷量','Solved shipment')];
+    section.querySelectorAll('th').forEach((th,i)=>th.textContent=headings[i]);
+    const totals=new Map();
+    const legs=index===0?networkResult.inbound:networkResult.outbound;
+    const idKey=['factory_id','dc_id','customer_id'][index];
+    for(const leg of legs||[])totals.set(leg[idKey],(totals.get(leg[idKey])||0)+leg.quantity);
+    quantityRows[group].forEach((row,i)=>{
+      const id=networkInput[group][i].id;
+      Object.entries(row).forEach(([key,input],j)=>{
+        input.setAttribute('aria-label',titles[index]+' '+id+' '+labels[j]);
+        if(!input.required)input.placeholder=key==='capacity'?tr('総需要','Demand'):tr('自動','Auto');
+      });
+      section.querySelector('tbody').rows[i].cells[headings.length-1].textContent=
+        networkResult.costs?fmt(totals.get(id)||0):'—';
+    });
+  });
+  networkFeedback();
+}
+
+if(conditions){
+  $('networkEditor').hidden=false;
+  populateNetworkEditor(networkInput);
+  $('networkUndo').onclick=()=>{networkState='ready';populateNetworkEditor(networkInput)};
+  $('networkReset').onclick=()=>{networkState='dirty';populateNetworkEditor(networkModel.input)};
+  $('networkForm').oninput=()=>{networkState='dirty';networkFeedback()};
+  $('networkForm').onsubmit=async event=>{
+    event.preventDefault();
+    const edits=readQuantities();
+    if(!edits.customers.some(row=>row.demand>0)){
+      networkState='empty';
+      networkFeedback();
+      return;
+    }
+    $('networkFields').disabled=true;
+    networkState='busy';
+    networkFeedback();
+    try{
+      const response=await fetch('/network/solve',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(edits)});
+      if(!response.ok){
+        networkState=response.status===409?'locked':response.status===400?'invalid':'failed';
+        return;
+      }
+      const {input,result}=await response.json();
+      if(!result.costs){
+        networkState=result.status==='INFEASIBLE'?'conflict':'unavailable';
+        return;
+      }
+      networkInput=input;
+      networkResult=result;
+      const selected=dcFilter.value;
+      dcFilter.options.length=1;
+      for(const id of result.open_distribution_centers)dcFilter.add(new Option(id,id));
+      dcFilter.value=result.open_distribution_centers.includes(selected)?selected:'';
+      networkState='done';
+      renderNetwork();
+    }catch{networkState='failed'}
+    finally{
+      $('networkFields').disabled=false;
+      networkFeedback();
+    }
+  };
 }

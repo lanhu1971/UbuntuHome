@@ -2,7 +2,7 @@
 
 [日本語](ROADMAP.md) · English
 
-STEP 6 is underway. The [local web preview](README.en.md) covers route visualization, schedules, KPIs, plan comparison and single-stage and two-echelon facility location. Users can select start and return depots per vehicle, choose stops, edit time windows, demand, vehicle capacity and costs, and recalculate both plans. Users can add vehicles, depots and stops on the road network. Address editing, Google Maps selection and address lookup are available. Database administration and AI integration remain pending.
+STEP 6 is underway. The [local web preview](README.en.md) covers route visualization, schedules, KPIs, plan comparison and single-stage and two-echelon facility location. Users can select start and return depots per vehicle, choose stops, edit time windows, demand, vehicle capacity and costs, and recalculate both plans. Users can add vehicles, depots and stops on the road network. Address editing, Google Maps selection and address lookup are available. Database administration and AI integration remain pending. The two-echelon editor recalculates shipment flows and costs after changes to capacities, fixed shipments and customer demands.
 
 | Step | Goal | Scope |
 | --- | --- | --- |

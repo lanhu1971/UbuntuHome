@@ -73,6 +73,34 @@ def network_example(data=None):
     return {"sample": sample, "input": data, "result": two_echelon_network(data)}
 
 
+def recalculate_network(base, edits):
+    """Only quantities may change. Preserve IDs, coordinates and all costs."""
+    groups = ("factories", "distribution_centers", "customers")
+    if not isinstance(edits, dict) or edits.keys() != set(groups):
+        raise ValueError("Invalid groups")
+    data = base.copy()
+    for group in groups:
+        rows = edits[group]
+        if not isinstance(rows, list) or len(rows) != len(base[group]):
+            raise ValueError("Invalid row count")
+        data[group] = []
+        fields = {"demand"} if group == "customers" else {"capacity", "fixed_shipment"}
+        for source, row in zip(base[group], rows, strict=True):
+            if not isinstance(row, dict) or row.keys() != fields:
+                raise ValueError("Invalid fields")
+            record = source.copy()
+            for key, value in row.items():
+                optional = key == "fixed_shipment" or (key == "capacity" and group == "distribution_centers")
+                if optional and value is None:
+                    record.pop(key, None)
+                elif type(value) in (int, float) and 0 <= value <= 10**12:
+                    record[key] = value
+                else:
+                    raise ValueError("Invalid quantity")
+            data[group].append(record)
+    return network_example(data)
+
+
 def route_kml(plan, route):
     stream = BytesIO()
     subset = plan | {"routes": [route]}
@@ -168,7 +196,7 @@ def main():
     class Handler(BaseHTTPRequestHandler):
         def do_POST(self):
             host = f"127.0.0.1:{self.server.server_port}"
-            if (self.path != "/solve" or self.headers.get("Host") != host
+            if (self.path not in ("/solve", "/network/solve") or self.headers.get("Host") != host
                     or self.headers.get("Origin") != "http://" + host
                     or self.headers.get_content_type() != "application/json"):
                 self.send_error(403)
@@ -185,12 +213,17 @@ def main():
                 self.send_error(409)
                 return
             try:
-                updated = prepare_run(scenario, geometry, network, points, request)
-                content = make_page(*updated)
-                path = "/?run=" + secrets.token_hex(12)
-                snapshots[path] = content
-                if len(snapshots) > 8:
-                    del snapshots[next(iter(snapshots))]
+                if self.path == "/network/solve":
+                    outcome = recalculate_network(results["networkModel"]["input"], request)
+                    response = {"input": outcome["input"], "result": outcome["result"]}
+                else:
+                    updated = prepare_run(scenario, geometry, network, points, request)
+                    content = make_page(*updated)
+                    path = "/?run=" + secrets.token_hex(12)
+                    snapshots[path] = content
+                    if len(snapshots) > 8:
+                        del snapshots[next(iter(snapshots))]
+                    response = {"path": path}
             except NoPlanFound:
                 self.send_error(422)
                 return
@@ -203,7 +236,7 @@ def main():
             self.send_header("Content-Type", "application/json")
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(json.dumps({"path": path}).encode())
+            self.wfile.write(json.dumps(response).encode())
 
         def do_GET(self):
             if self.path == "/maps-config":

@@ -83,7 +83,10 @@ def two_echelon_network(scenario, time_limit=10.0):
         for j, k in outbound_cost
     }
     for i in factories:
-        solver.Add(sum(inbound[i, j] for j in centers) <= factory_capacity[i] * open_factory[i])
+        shipped = sum(inbound[i, j] for j in centers)
+        solver.Add(shipped <= factory_capacity[i] * open_factory[i])
+        if "fixed_shipment" in factories[i]:
+            solver.Add(shipped == nonnegative(factories[i]["fixed_shipment"], f"{i}.fixed_shipment"))
     for k in customers:
         solver.Add(sum(outbound[j, k] for j in centers) == demand[k])
     for j in centers:
@@ -91,6 +94,8 @@ def two_echelon_network(scenario, time_limit=10.0):
         out_flow = sum(outbound[j, k] for k in customers)
         solver.Add(in_flow == out_flow)
         solver.Add(out_flow <= center_capacity[j] * open_center[j])
+        if "fixed_shipment" in centers[j]:
+            solver.Add(out_flow == nonnegative(centers[j]["fixed_shipment"], f"{j}.fixed_shipment"))
 
     cost_terms = {
         "factory_fixed": sum(factory_fixed[i] * open_factory[i] for i in factories),

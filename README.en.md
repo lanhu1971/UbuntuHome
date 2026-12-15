@@ -16,6 +16,8 @@ Open [English](http://127.0.0.1:8765/#en) or [日本語](http://127.0.0.1:8765/#
 
 Switch between time and vehicle cost, select a vehicle to filter its route and stops, or download the selected plan as JSON. The default uses a synthetic street grid with 12 customers and 4 vehicles. No DB or map API is required. Use `--scenario tests/fixtures/delivery_objective_comparison.json` for a costed scenario, optionally with a matching `--road-network`. Use `--html /tmp/scm-preview.html` to create a standalone file at a new path. It contains both plans and stop coordinates.
 
+For access from another computer on the same network, see [LAN access](docs/web-ui-quickstart.md#lan-access).
+
 ### Edit delivery inputs and recalculate
 
 Open **Delivery inputs** on the local delivery dashboard. **Delivery center** sets the start and return depot for the entire fleet. The demo offers three centers (central, west and east). Override either endpoint per vehicle in **Vehicle settings**. Custom scenarios use their registered depots.

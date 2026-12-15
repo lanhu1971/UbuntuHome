@@ -1,6 +1,7 @@
-"""Serve two VRPTW plans on the loopback interface, without a database."""
+"""Serve two VRPTW plans on loopback or a selected private LAN, without a database."""
 
 import argparse
+import ipaddress
 import json
 import os
 import secrets
@@ -137,15 +138,41 @@ def dashboard(scenario, geometry=None, *, sample=False, facility=None, network_m
     return template.replace("__SCM_DATA__", data.replace("<", r"\u003c")).encode()
 
 
+def lan_interface(value):
+    """Require an explicit host and prefix wholly inside one RFC 1918 network."""
+    try:
+        interface = ipaddress.IPv4Interface(value)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError("Expected IPv4 address/prefix") from error
+    private = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16")
+    if ("/" not in value or not any(interface.network.subnet_of(ipaddress.IPv4Network(block))
+                                    for block in private)
+            or interface.ip in (interface.network.network_address, interface.network.broadcast_address)):
+        raise argparse.ArgumentTypeError("Specify a private LAN host, e.g. 192.168.1.20/24")
+    return interface
+
+
+class ConsoleServer(ThreadingHTTPServer):
+    def __init__(self, address, handler, interface=None):
+        self.clients = interface.network if interface else ipaddress.IPv4Network("127.0.0.0/8")
+        super().__init__(address, handler)
+
+    def verify_request(self, request, client_address):
+        return ipaddress.IPv4Address(client_address[0]) in self.clients
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scenario", type=Path, help="Independent JSON scenario with vehicle costs")
     parser.add_argument("--road-network", type=Path)
     parser.add_argument("--facility", type=Path, help="Facility location scenario with coordinates")
     parser.add_argument("--two-echelon", type=Path, help="Factory, DC and customer scenario JSON")
+    parser.add_argument("--lan", type=lan_interface, metavar="IP/PREFIX",
+                        help="Bind to a private IPv4 address and accept only its subnet")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--html", type=Path, help="Write a standalone snapshot instead of serving")
     args = parser.parse_args()
+    bind_ip = str(args.lan.ip) if args.lan else "127.0.0.1"
     if args.road_network and not args.scenario:
         parser.error("--road-network requires --scenario")
     network = None
@@ -188,14 +215,17 @@ def main():
     }
 
     # A browser credential must be explicitly configured, separate from Routes.
-    browser_key = os.getenv("GOOGLE_MAPS_BROWSER_KEY", "").strip()
+    browser_key = "" if args.lan else os.getenv("GOOGLE_MAPS_BROWSER_KEY", "").strip()
 
     snapshots = {}
     solving = threading.Lock()
 
     class Handler(BaseHTTPRequestHandler):
+        def expected_host(self):
+            return bind_ip if self.server.server_port == 80 else f"{bind_ip}:{self.server.server_port}"
+
         def do_POST(self):
-            host = f"127.0.0.1:{self.server.server_port}"
+            host = self.expected_host()
             if (self.path not in ("/solve", "/network/solve") or self.headers.get("Host") != host
                     or self.headers.get("Origin") != "http://" + host
                     or self.headers.get_content_type() != "application/json"):
@@ -239,8 +269,11 @@ def main():
             self.wfile.write(json.dumps(response).encode())
 
         def do_GET(self):
+            if args.lan and self.headers.get("Host") != self.expected_host():
+                self.send_error(403)
+                return
             if self.path == "/maps-config":
-                if (self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}"
+                if (args.lan or self.headers.get("Host") != self.expected_host()
                         or self.headers.get("X-SCM-Map") != "browser"):
                     self.send_error(403)
                     return
@@ -262,8 +295,8 @@ def main():
             self.end_headers()
             self.wfile.write(content)
 
-    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
-        print(f"http://127.0.0.1:{server.server_port}/", flush=True)
+    with ConsoleServer((bind_ip, args.port), Handler, args.lan) as server:
+        print(f"http://{bind_ip}:{server.server_port}/", flush=True)
         server.serve_forever()
 
 

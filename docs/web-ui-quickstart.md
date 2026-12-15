@@ -60,7 +60,7 @@ python -m unittest discover -s tests -p 'test_web*.py'
 python -m src.web
 ```
 
-初期の配送2案を計算するため、起動には約20秒かかります。**ターミナルに `http://127.0.0.1:8765/` が表示されてから** [SCM Console 日本語版](http://127.0.0.1:8765/#ja) を開きます。使用中はこのターミナルを開いたままにします。URL はサーバーを起動した PC 専用です。
+初期の配送2案を計算するため、起動には約20秒かかります。**ターミナルに `http://127.0.0.1:8765/` が表示されてから** [SCM Console 日本語版](http://127.0.0.1:8765/#ja) を開きます。使用中はこのターミナルを開いたままにします。この URL はサーバーを起動した PC 専用です。別の PC から利用する場合は [LAN 共有](#lan-共有) を参照してください。
 
 必要なら別のターミナルで応答を確認します。画面の確認にはブラウザも使ってください。
 
@@ -143,6 +143,15 @@ python -m src.web
 | 地図のキーを求められる | 「模式図」を選びます。Google マップの表示や住所検索には別途設定が必要で、課金される場合があります。[任意の地図設定](../README.md#google-マップ) |
 
 **検証範囲**　2026年12月15日、Ubuntu 24.04.4 LTS・Python 3.12.3・Chrome で `develop` の `fc35a43` を新規取得し、仮想環境作成、依存導入、Web テスト、HTTP 200、3画面と再計算を確認しました。既存サーバーと分けるため検証には18765番を使いました。OS パッケージは導入済みでした。Windows と macOS は当該開発者による検証の対象外です。
+
+### LAN 共有
+
+同じ LAN の別の PC から操作する場合は、サーバー側だけで環境を構築します。ブラウザ側に Python は不要です。**認証なしの HTTP で、許可範囲の端末から閲覧・再計算が可能です。信頼できる LAN で合成データを使用し、機密情報や API キーを入力しないでください。**
+
+1. Ubuntu のサーバーで `ip -br -4 addr` を実行し、使用中の Wi-Fi または有線 LAN の IPv4 アドレスと接頭辞を確認します。以下では例として `192.168.1.20/24` を使います。
+2. プロジェクト直下で仮想環境を有効にし、`python -m src.web --lan 192.168.1.20/24` を実行します。必ず実際のアドレスと接頭辞に置き換えてください。通常のローカル版を残す場合は別のターミナルで起動できます。計画の履歴は別々です。
+3. 起動後、別の PC で `http://192.168.1.20:8765/#ja` の IP を置き換えて開きます。URL に `/24` は付けません。`127.0.0.1` は各 PC 自身を指します。画面上のタブを使って移動してください。LAN 版ではサーバーの Google マップ用キーを配信しません。
+4. 接続できない場合は IP の変更、同一サブネットかどうか、ゲスト Wi-Fi の端末間通信制限、サーバーのファイアウォールで TCP 8765 が許可されているかを確認します。共有を終了するには LAN 版を起動したターミナルで Ctrl+C を押します。
 
 ### Windows PowerShell
 
@@ -269,7 +278,7 @@ Delivery logs also appear. Check for `OK` in the test summary. The verified revi
 python -m src.web
 ```
 
-The two initial delivery plans take about 20 seconds to calculate. **Wait for the terminal to print `http://127.0.0.1:8765/`**, then open [SCM Console in English](http://127.0.0.1:8765/#en). Keep the terminal open while using the application. This URL works on the computer running the server.
+The two initial delivery plans take about 20 seconds to calculate. **Wait for the terminal to print `http://127.0.0.1:8765/`**, then open [SCM Console in English](http://127.0.0.1:8765/#en). Keep the terminal open while using the application. This URL works on the computer running the server. For another computer, see [LAN access](#lan-access).
 
 Optionally check the HTTP response in a second terminal. Use the browser for the interface checks as well.
 
@@ -352,6 +361,15 @@ python -m src.web
 | A map asks for a key | Select **Diagram**. Google Maps and address searches require separate configuration and may incur charges. [Optional map settings](../README.en.md#google-maps) |
 
 **Verification scope**　On December 15, 2026, we cloned `develop` at `fc35a43` on Ubuntu 24.04.4 LTS with Python 3.12.3 and Chrome. We verified environment creation, dependency installation, Web tests, HTTP 200, all three screens and recalculation. We used port 18765 to avoid an existing server. OS packages were already installed. The developer has not tested Windows or macOS.
+
+### LAN access
+
+For access from another computer on the same LAN, install the software on the server only. The client needs a browser. **HTTP access is unauthenticated. Devices in the allowed subnet can view and recalculate plans. Use synthetic data on a trusted LAN and keep confidential information and API keys out of the interface.**
+
+1. Run `ip -br -4 addr` on the Ubuntu server to find the IPv4 address and prefix of the active Wi-Fi or Ethernet interface. The example below uses `192.168.1.20/24`.
+2. Activate the virtual environment in the project root and run `python -m src.web --lan 192.168.1.20/24`, substituting the actual address and prefix. To keep the local instance running, start the LAN instance in a second terminal. Each has its own plan history.
+3. After startup, open `http://192.168.1.20:8765/#en` on the other PC using the server IP without `/24`. Each computer’s `127.0.0.1` refers to itself. Navigate using the tabs. The LAN server does not distribute its Google Maps browser key.
+4. If the page fails to load, check for an IP change, subnet mismatch, guest Wi-Fi client isolation or a firewall blocking TCP 8765. Press Ctrl+C in the LAN server terminal to stop sharing.
 
 ### Windows setup
 

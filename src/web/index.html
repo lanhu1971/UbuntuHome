@@ -129,6 +129,19 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 #editStatus{color:#155fc4}
 #editStatus.error{color:#b42318}
 .tripView #editor,.tripView #runNote{display:none}
+#addDialog{width:min(92%,550px);border:0;border-radius:14px;color:#172b44;padding:22px}
+#addDialog::backdrop{background:#10264070}
+#addDialog form,#placeOptions:not([hidden]){display:grid;gap:12px}
+#addDialog label{display:grid;gap:4px;font-weight:600}
+#addDialog input,#addDialog select{width:100%;min-width:0;padding:9px;font:inherit;border:1px solid #bdccdd;border-radius:6px}
+#placeMap{display:block;width:100%;background:#eef4fa;border-radius:8px}
+#placeMap circle{fill:#5083bd;cursor:pointer}
+#placeMap circle:hover,#placeMap .picked{fill:#ce4815;stroke:#fff;stroke-width:2}
+#placeMap .used{fill:#a5b4c5;cursor:default}
+#addError{color:#b42318}
+#addDialog button[type=submit]{background:#155fc4;color:white}
+#addTools button{color:#155fc4}
+#addTools button:disabled{color:#78889c;cursor:default}
 </style>
 <header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
 <nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a><a id="networkLink" data-en="Two-echelon">二段階拠点配置</a></nav>
@@ -138,6 +151,11 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <details id="editor" hidden>
 <summary><span data-en="Delivery inputs">入力条件</span>　<span class="tag" id="editTotals"></span></summary>
 <form id="editForm"><fieldset id="editFields">
+<div class="section" id="addTools"><div class="controls">
+<button type="button" id="addVehicle" data-en="+ Vehicle">＋ 車両追加</button>
+<button type="button" id="addDepot" data-en="+ Depot">＋ 拠点追加</button>
+<button type="button" id="addStop" data-en="+ Stop">＋ 配送先追加</button></div>
+<small class="muted" id="addHint"></small></div>
 <div class="section"><label><strong data-en="Delivery center">配送センター</strong>　
 <select id="allDepots"></select></label>
 <span class="muted" data-en="Applies to all starts and returns. Override individual vehicles below.">全車両の出発・帰着に適用します。車両別に下の表で変更できます。</span></div>
@@ -151,6 +169,20 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <button type="button" id="undoEdits" data-en="Discard edits">変更を取り消す</button></div>
 <span id="editStatus" role="status"></span></div>
 </fieldset></form></details>
+<dialog id="addDialog" aria-labelledby="addTitle"><form id="addForm">
+<h2 id="addTitle"></h2>
+<label><span data-en="Name">名称</span><input id="addName" maxlength="80" required autofocus></label>
+<div id="placeOptions">
+<label><span data-en="Road point · Latitude, longitude">道路上の地点 ・ 緯度、経度</span><select id="addRoad"></select></label>
+<svg id="placeMap" viewBox="0 0 480 248" aria-hidden="true"></svg>
+<small class="muted" data-en="Blue points are available. Orange marks your selection. North is up.">青は追加可能な地点、オレンジは選択中の地点です。上が北です。</small>
+<div class="controls"><label><span data-en="From">開始</span><input type="time" id="addStart" required></label>
+<label><span data-en="Until">終了</span><input type="time" id="addEnd" required></label></div>
+</div>
+<small id="addHelp" class="muted"></small><span id="addError" role="alert"></span>
+<div class="controls"><button type="submit" data-en="Add">追加</button>
+<button type="button" id="cancelAdd" data-en="Cancel">キャンセル</button></div>
+</form></dialog>
 <p class="muted" id="runNote" hidden><span data-en="Recalculated · Latest 8 runs kept until server restart.">再計算済み ・ 直近8件をサーバー終了まで保持します。</span> <a id="baseline" href="/" data-en="Initial plan">初期計画に戻る</a></p>
 <div class="cards" id="metrics"></div>
 <div class="workspace">
@@ -233,8 +265,8 @@ const locations=['Central DC','West Store','NW Depot','North Port','South Market
   'East DC','East Store','SE Depot','South Store','West Park','NE Store','Central Market','West DC','East Delivery Center'];
 let english=false;
 const tr=(ja,en)=>english?en:ja;
-const vehicleName=r=>sample&&english?'Vehicle '+String(r.vehicle_id).padStart(2,'0'):r.name;
-const stopName=s=>sample&&english?locations[s.node_id-1]:s.name;
+const vehicleName=r=>sample&&english&&r.vehicle_id<=4?'Vehicle '+String(r.vehicle_id).padStart(2,'0'):r.name;
+const stopName=s=>sample&&english?(locations[s.node_id-1]??s.name):s.name;
 const deliveries=n=>n+tr(' 件',n===1?' stop':' stops');
 const staticText=Array.from(document.querySelectorAll('[data-en]'),el=>[el,el.textContent]);
 function changeLanguage(){

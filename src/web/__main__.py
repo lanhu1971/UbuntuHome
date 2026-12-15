@@ -10,7 +10,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from ..delivery.kml import write_kml
-from .conditions import apply_conditions, conditions, select_network
+from .additions import available_points, prepare_run
+from .conditions import conditions, select_network
 from .facilities import alternatives
 from ..FacLoca.scm_solver_examples import two_echelon_network
 from ..delivery.delivery_plan import (
@@ -18,7 +19,21 @@ from ..delivery.delivery_plan import (
 )
 
 
-def demo(*, extra_depots=False):
+def demo_network():
+    coordinates = {f"{x}-{y}": [135.46 + x * .006, 34.73 - y * .005]
+                   for x in range(15) for y in range(9)}
+    edges = []
+    for origin in coordinates:
+        x, y = map(int, origin.split("-"))
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            dest = f"{x+dx}-{y+dy}"
+            if dest in coordinates:
+                edges.append({"from": origin, "to": dest, "distance_m": 550,
+                              "duration_s": 120 if dx else 150})
+    return dict(edges=edges, coordinates=coordinates)
+
+
+def demo(*, extra_depots=False, network=None):
     # Synthetic street grid. Coordinates are illustrative, not actual roads.
     places = [
         (7, 4, "中央配送センター"), (2, 2, "西町店"), (4, 1, "北西倉庫"),
@@ -30,16 +45,9 @@ def demo(*, extra_depots=False):
     if extra_depots:
         places.extend([(2, 4, "西配送センター"), (12, 5, "東配送センター")])
         depot_ids.extend([14, 15])
-    coordinates = {f"{x}-{y}": [135.46 + x * .006, 34.73 - y * .005]
-                   for x in range(15) for y in range(9)}
-    edges = []
-    for origin in coordinates:
-        x, y = map(int, origin.split("-"))
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            dest = f"{x+dx}-{y+dy}"
-            if dest in coordinates:
-                edges.append({"from": origin, "to": dest, "distance_m": 550,
-                              "duration_s": 120 if dx else 150})
+    if network is None:
+        network = demo_network()
+    coordinates = network["coordinates"]
     nodes = []
     for i, (x, y, name) in enumerate(places):
         key = f"{x}-{y}"
@@ -54,7 +62,7 @@ def demo(*, extra_depots=False):
                                                        (10, 3600, 55), (14, 6900, 40)], 1)]
     return with_road_network(dict(nodes=nodes, vehicles=vehicles, depot_ids=depot_ids,
                                   input_source="independent"),
-                             dict(edges=edges, coordinates=coordinates), include_geometry=True)
+                             network, include_geometry=True)
 
 
 def network_example(data=None):
@@ -110,6 +118,7 @@ def main():
     args = parser.parse_args()
     if args.road_network and not args.scenario:
         parser.error("--road-network requires --scenario")
+    network = None
     if args.scenario:
         scenario = json.loads(args.scenario.read_text(encoding="utf-8"))
         geometry = None
@@ -117,7 +126,8 @@ def main():
             network = json.loads(args.road_network.read_text(encoding="utf-8"))
             scenario, geometry = with_road_network(scenario, network, include_geometry=True)
     else:
-        scenario, geometry = demo(extra_depots=not args.html)
+        network = demo_network()
+        scenario, geometry = demo(extra_depots=not args.html, network=network)
     facility = json.loads(args.facility.read_text(encoding="utf-8")) if args.facility else None
     model = json.loads(args.two_echelon.read_text(encoding="utf-8")) if args.two_echelon else None
     results = {"facility": alternatives(facility), "networkModel": network_example(model)}
@@ -126,10 +136,12 @@ def main():
         return dashboard(data, roads, sample=not args.scenario, results=results,
                          editor_data=editor_data)
 
-    if not args.scenario and not args.html:
-        page = make_page(*select_network(scenario, geometry, set(), conditions(scenario)))
+    points = available_points(scenario, network) if not args.html else {}
+    editor = conditions(scenario) | {"points": points, "additions": []} if not args.html else None
+    if not args.scenario and editor:
+        page = make_page(*select_network(scenario, geometry, set(), editor))
     else:
-        page = make_page(scenario, geometry, None if args.html else conditions(scenario))
+        page = make_page(scenario, geometry, editor)
     if args.html:
         with args.html.open("xb") as output:
             output.write(page)
@@ -160,10 +172,7 @@ def main():
                 size = int(self.headers.get("Content-Length", 0))
                 if not 0 < size <= 1_000_000:
                     raise ValueError("Invalid size")
-                updated = apply_conditions(scenario, json.loads(self.rfile.read(size)), geometry)
-            except NoPlanFound:
-                self.send_error(422)
-                return
+                request = json.loads(self.rfile.read(size))
             except (ValueError, RecursionError):
                 self.send_error(400)
                 return
@@ -171,6 +180,7 @@ def main():
                 self.send_error(409)
                 return
             try:
+                updated = prepare_run(scenario, geometry, network, points, request)
                 content = make_page(*updated)
                 path = "/?run=" + secrets.token_hex(12)
                 snapshots[path] = content

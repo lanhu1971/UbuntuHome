@@ -2,7 +2,8 @@ import json
 import unittest
 from pathlib import Path
 
-from src.web.__main__ import dashboard, demo
+from src.web.__main__ import dashboard, demo, demo_network
+from src.web.additions import available_points, prepare_run
 from src.web.conditions import (
     NODE_FIELDS, VEHICLE_FIELDS, NoPlanFound, apply_conditions, conditions,
 )
@@ -117,3 +118,59 @@ class ConditionTests(unittest.TestCase):
             self.assertEqual((near["capacity"], near["load"], far["load"]), (1, 0, 4))
             stop = far["stops"][1]
             self.assertEqual(stop["end_min"] - stop["start_min"], 7)
+
+class AdditionTests(unittest.TestCase):
+    def setUp(self):
+        self.network = demo_network()
+        self.data, self.geometry = demo(extra_depots=True, network=self.network)
+        self.points = available_points(self.data, self.network)
+        self.request = inputs(self.data)
+        self.depot = dict(kind="depot", name="New DC", road="0-0", start=480, end=1020)
+        self.vehicle = dict(kind="vehicle", name="New truck")
+        self.stop = dict(kind="stop", name="New shop", road="0-1", start=510, end=900)
+
+    def prepare(self):
+        return prepare_run(self.data, self.geometry, self.network, self.points, self.request)
+
+    def test_added_entities_and_repeat(self):
+        self.assertEqual(len(self.points), 120)
+        self.request["additions"] = [self.depot, self.vehicle, self.stop]
+        self.request["vehicles"].append(dict(capacity=25, fixed_cost=100,
+                                             cost_per_driving_minute=10,
+                                             start_depot_id=16, end_depot_id=16))
+        self.request["nodes"].append(dict(selected=True, demand=21, service_time=3,
+                                          tw_start=510, tw_end=900))
+        for row in self.request["nodes"][:-1]:
+            row["selected"] = False
+        data, geometry, form = self.prepare()
+        self.assertEqual([n["id"] for n in data["nodes"]], [1, 16, 17])
+        self.assertEqual(data["distance_m"][1][2], 550)
+        self.assertEqual(data["duration_s"][1][2], 150)
+        self.assertEqual(geometry[1][2], [self.points["0-0"], self.points["0-1"]])
+        self.assertEqual(form["vehicles"][-1]["start_depot_id"], 16)
+        self.assertEqual(form["additions"], self.request["additions"])
+        self.assertEqual((len(self.data["nodes"]), len(self.data["vehicles"])), (15, 4))
+        self.assertEqual(self.prepare(), (data, geometry, form))
+
+    def test_reject_invalid_additions(self):
+        for items in ([self.depot, self.stop | {"road": "0-0"}],
+                      [self.stop | {"road": "7-4"}], [self.stop | {"road": "unknown"}],
+                      [self.depot | {"start": 1200}], [self.vehicle | {"name": " "}],
+                      [self.vehicle, self.vehicle], [self.vehicle | {"id": 1}]):
+            self.request["additions"] = items
+            with self.subTest(items=items), self.assertRaisesRegex(ValueError, "Invalid (location|name)|Duplicate"):
+                self.prepare()
+
+    def test_matrix_only_vehicle(self):
+        path = Path(__file__).parent / "fixtures" / "delivery_objective_comparison.json"
+        data = json.loads(path.read_text())
+        request = inputs(data)
+        request["additions"] = [self.vehicle]
+        request["vehicles"].append(request["vehicles"][0].copy())
+        updated, roads, form = prepare_run(data, None, None, {}, request)
+        self.assertIsNone(roads)
+        self.assertEqual(updated["vehicles"][-1]["name"], "New truck")
+        self.assertEqual(form["points"], {})
+        request["additions"].append(self.stop)
+        with self.assertRaises(ValueError):
+            prepare_run(data, None, None, {}, request)

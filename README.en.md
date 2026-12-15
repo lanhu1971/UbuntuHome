@@ -20,7 +20,11 @@ Switch between time and vehicle cost, select a vehicle to filter its route and s
 
 Open **Delivery inputs** on the local delivery dashboard. **Delivery center** sets the start and return depot for the entire fleet. The demo offers three centers (central, west and east). Override either endpoint per vehicle in **Vehicle settings**. Custom scenarios use their registered depots.
 
-Select stops from the startup scenario, change demand, service minutes or service start windows (HH:MM), and edit each vehicle's capacity, fixed cost and cost per driving minute. Pickup and delivery endpoints are selected together and their shipment quantity stays fixed. To add new locations, start with a scenario that includes their travel data.
+Select stops, change demand, service minutes or service start windows (HH:MM), and edit each vehicle's capacity, fixed cost and cost per driving minute. Pickup and delivery endpoints are selected together and their shipment quantity stays fixed.
+
+- Choose **+ Vehicle**, enter a name and set the capacity, rates and depots in the table. Capacity and rates default to those of the first vehicle in the previous plan.
+- Choose **+ Depot** or **+ Stop**, enter a name and select a blue point on the diagram or a location from the list. Set depot hours or the service start window. Assign the new depot to vehicles to use it. Edit demand and service time in the stop table.
+- Add up to 100 items in total. Locations require unused points in a road network with coordinates. There is no address lookup. Matrix-only scenarios support vehicle additions. Recalculated plans retain additions without writing to the input file or database.
 
 Select **Recalculate both plans**. OR-Tools solves for driving time and vehicle cost in about 20 seconds. Check the routes, KPIs and schedule, then reopen the inputs to try another selection. If no plan is found, the previous results and your edits stay visible. The server holds the latest eight successful runs in memory until restart. Open **Initial plan** to return to the startup conditions. Standalone HTML is read-only.
 

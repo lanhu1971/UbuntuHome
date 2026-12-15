@@ -79,7 +79,43 @@ function updateEditorLanguage(){
     });
   }
   refreshSelection();
+  updateAddTools();
   editStatus(editState);
+}
+
+function appendInputRow(body,group,item){
+  const keys=Object.keys(editColumns[group]);
+  const row=body.insertRow(),fields={};
+  row.insertCell();
+  for(const key of keys){
+    const depot=key.endsWith('_depot_id');
+    const input=document.createElement(depot?'select':'input');
+    if(depot){
+      depotOptions(input,item[key]);
+    }else if(key==='selected'){
+      input.type='checkbox';
+      input.checked=item.selected;
+      input.oninput=()=>{
+        const other=conditions.nodes.findIndex(n=>n.id===item.paired);
+        if(other>=0)editRows.nodes[other].selected.checked=input.checked;
+      };
+    }else{
+      input.required=true;
+      if(key.startsWith('tw_')){
+        input.pattern='([01][0-9]|2[0-3]):[0-5][0-9]|24:00';
+        input.placeholder='08:00';
+        input.value=clock(item[key]);
+      }else{
+        input.type='number';
+        input.min=0;
+        input.max=key==='service_time'?1440:1000000000;
+        input.value=item[key];
+      }
+    }
+    fields[key]=input;
+    row.insertCell().append(input);
+  }
+  return fields;
 }
 
 function populateEditor(){
@@ -90,39 +126,8 @@ function populateEditor(){
     const keys=Object.keys(editColumns[group]);
     for(let i=0;i<=keys.length;i++)head.append(document.createElement('th'));
     const body=table.createTBody();
-    editRows[group]=conditions[group].map(item=>{
-      const row=body.insertRow(),fields={};
-      row.insertCell();
-      for(const key of keys){
-        const depot=key.endsWith('_depot_id');
-        const input=document.createElement(depot?'select':'input');
-        if(depot){
-          depotOptions(input,item[key]);
-        }else if(key==='selected'){
-          input.type='checkbox';
-          input.checked=item.selected;
-          input.oninput=()=>{
-            const other=conditions.nodes.findIndex(n=>n.id===item.paired);
-            if(other>=0)editRows.nodes[other].selected.checked=input.checked;
-          };
-        }else{
-          input.required=true;
-          if(key.startsWith('tw_')){
-            input.pattern='([01][0-9]|2[0-3]):[0-5][0-9]|24:00';
-            input.placeholder='08:00';
-            input.value=clock(item[key]);
-          }else{
-            input.type='number';
-            input.min=0;
-            input.max=key==='service_time'?1440:1000000000;
-            input.value=item[key];
-          }
-        }
-        fields[key]=input;
-        row.insertCell().append(input);
-      }
-      return fields;
-    });
+    editRows[group]=conditions[group].map(item=>appendInputRow(body,group,item));
+
   }
   editState='ready';
   updateEditorLanguage();
@@ -144,10 +149,116 @@ function readEdits(group){
 }
 
 if(conditions){
+  conditions.points??={};
+  conditions.additions??=[];
+}
+const originalInputs=structuredClone(conditions);
+let adding;
+function updateAddTools(){
+  const full=conditions.additions.length>=100;
+  const free=Object.keys(conditions.points).length>conditions.additions.filter(a=>a.kind!=='vehicle').length;
+  $('addVehicle').disabled=full;
+  $('addStop').disabled=$('addDepot').disabled=full||!free;
+  $('addHint').textContent=full?tr('追加は合計100件までです。','Limit of 100 additions reached.'):
+    free?tr('追加後に2案を再計算してください。','Recalculate both plans after adding items.'):
+    tr('地点追加には空き地点のある座標付き道路網が必要です。','Adding places requires a road network with unused georeferenced points.');
+}
+
+function chooseRoad(){
+  const select=$('addRoad'),map=$('placeMap');
+  select.replaceChildren();
+  map.replaceChildren();
+  const used=new Set(conditions.additions.map(a=>a.road));
+  const points=Object.entries(conditions.points);
+  const xs=points.map(([,p])=>p[0]),ys=points.map(([,p])=>p[1]);
+  const minX=Math.min(...xs),maxY=Math.max(...ys);
+  const width=Math.max(...xs)-minX,height=maxY-Math.min(...ys);
+  const circles=new Map();
+  for(const [key,[lon,lat]] of points){
+    const circle=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    circle.setAttribute('cx',width?16+448*(lon-minX)/width:240);
+    circle.setAttribute('cy',height?16+216*(maxY-lat)/height:124);
+    circle.setAttribute('r',points.length>300?4:8);
+    map.append(circle);
+    if(used.has(key)){
+      circle.classList.add('used');
+      continue;
+    }
+    select.add(new Option(key+' · '+lat.toFixed(5)+', '+lon.toFixed(5),key));
+    circles.set(key,circle);
+    circle.onclick=()=>{select.value=key;select.onchange()};
+  }
+  select.onchange=()=>{
+    map.querySelector('.picked')?.classList.remove('picked');
+    circles.get(select.value)?.classList.add('picked');
+  };
+  select.onchange();
+}
+
+function openAddition(kind){
+  adding=kind;
+  const vehicle=kind==='vehicle',depot=kind==='depot';
+  $('addTitle').textContent=vehicle?tr('車両追加','Add vehicle'):depot?tr('拠点追加','Add depot'):tr('配送先追加','Add stop');
+  $('addHelp').textContent=vehicle?tr('容量と費用の初期値は前回の計画の1台目と同じです。追加後に変更できます。','Capacity and rates default to the first vehicle in the last plan. Adjust them after adding.'):
+    depot?tr('営業時間を指定し、追加後に出発・帰着センターとして選択してください。','Set opening hours, then assign the depot to vehicles.'):
+    tr('作業開始時間帯を指定し、追加後に需要・作業時間を変更できます。','Set the service window, then adjust demand and service time.');
+  $('addError').textContent=$('addName').value='';
+  $('placeOptions').hidden=vehicle;
+  $('addStart').disabled=$('addEnd').disabled=vehicle;
+  $('addStart').value='08:00';
+  $('addEnd').value='17:00';
+  if(!vehicle)chooseRoad();
+  $('addDialog').showModal();
+}
+
+function addItem(event){
+  event.preventDefault();
+  const name=$('addName').value.trim(),fleet=conditions.vehicles;
+  const places=[...conditions.depots,...conditions.nodes];
+  const vehicle=adding==='vehicle';
+  if(!name||(vehicle?fleet:places).some(item=>item.name===name)){
+    $('addError').textContent=tr('重複しない名称を入力してください。','Enter a unique name.');
+    return;
+  }
+  const addition={name,kind:adding};
+  if(vehicle){
+    const depot=Number($('allDepots').value||editRows.vehicles[0].start_depot_id.value);
+    fleet.push({...fleet[0],id:Math.max(...fleet.map(v=>v.id))+1,name,
+      start_depot_id:depot,end_depot_id:depot});
+  }else{
+    const start=$('addStart').valueAsNumber/60000,end=$('addEnd').valueAsNumber/60000;
+    if(start>end){
+      $('addError').textContent=tr(...editMessages.window);
+      return;
+    }
+    Object.assign(addition,{road:$('addRoad').value,start,end});
+    const item={name,id:Math.max(...places.map(p=>p.id))+1,tw_start:start,tw_end:end};
+    if(adding==='depot')conditions.depots.push(item);
+    else conditions.nodes.push({...item,selected:true,demand:1,service_time:10,paired:null});
+  }
+  conditions.additions.push(addition);
+  if(adding!=='depot'){
+    const group=vehicle?'vehicles':'nodes';
+    const body=$(vehicle?'vehicleInputs':'nodeInputs').tBodies[0];
+    editRows[group].push(appendInputRow(body,group,conditions[group].at(-1)));
+  }
+  updateEditorLanguage();
+  editStatus('dirty');
+  $('addDialog').close();
+  const target=vehicle?editRows.vehicles.at(-1).capacity:adding==='depot'?$('allDepots'):editRows.nodes.at(-1).demand;
+  target.focus();
+}
+
+if(conditions){
+  $('addVehicle').onclick=()=>openAddition('vehicle');
+  $('addDepot').onclick=()=>openAddition('depot');
+  $('addStop').onclick=()=>openAddition('stop');
+  $('cancelAdd').onclick=()=>$('addDialog').close();
+  $('addForm').onsubmit=addItem;
   $('editor').hidden=false;
   $('runNote').hidden=!location.search.startsWith('?run=');
   populateEditor();
-  $('undoEdits').onclick=populateEditor;
+  $('undoEdits').onclick=()=>{Object.assign(conditions,structuredClone(originalInputs));populateEditor()};
   $('allDepots').oninput=()=>{
     for(const row of editRows.vehicles){
       row.start_depot_id.value=row.end_depot_id.value=$('allDepots').value;
@@ -175,7 +286,7 @@ if(conditions){
     editStatus('busy');
     try{
       const response=await fetch('/solve',{method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({nodes,vehicles})});
+        body:JSON.stringify({nodes,vehicles,additions:conditions.additions})});
       if(!response.ok)return editStatus(editMessages[response.status]?response.status:'failed');
       const {path}=await response.json();
       location.assign(path+(current?'#cost-':'#')+tr('ja','en'));

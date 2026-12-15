@@ -8,6 +8,10 @@
 
 同梱の合成データと模式図を使います。GitHub へのログイン、PostgreSQL・PostGIS の構築、SQL の実行、`.env`、Google API キーは不要です。外部地図を選ばずに全手順を確認できます。
 
+> **当該開発者は Windows・macOS での環境構築および動作を検証していません。以下は参考手順です。動作は保証しません。導入・実行は利用者ご自身の責任で行ってください。**
+
+Ubuntu は手順1から、[Windows（PowerShell）](#windows-powershell) と [Mac（ターミナル）](#mac-terminal) は各 OS の手順から開始し、起動後に共通の手順5へ進みます。
+
 ### 1. Ubuntu に必要なツールを用意する
 
 対象は Ubuntu 24.04、Bash、Python 3.12、同じ PC 上のブラウザです。初回の取得とインストールにはインターネット接続が必要です。以下はターミナルで上から順に実行します。ツールが揃っていれば `sudo apt` の2行は省略できます。
@@ -138,7 +142,68 @@ python -m src.web
 | 入力条件が表示されない | 単体 HTML は閲覧専用です。起動中のサーバーの URL を開き、ページを再読み込みします。 |
 | 地図のキーを求められる | 「模式図」を選びます。Google マップの表示や住所検索には別途設定が必要で、課金される場合があります。[任意の地図設定](../README.md#google-マップ) |
 
-**検証範囲**　2026年12月15日、Ubuntu 24.04.4 LTS・Python 3.12.3・Chrome で `develop` の `fc35a43` を新規取得し、仮想環境作成、依存導入、Web テスト、HTTP 200、3画面と再計算を確認しました。既存サーバーと分けるため検証には18765番を使いました。OS パッケージは導入済みでした。Windows と macOS での実行は未確認です。
+**検証範囲**　2026年12月15日、Ubuntu 24.04.4 LTS・Python 3.12.3・Chrome で `develop` の `fc35a43` を新規取得し、仮想環境作成、依存導入、Web テスト、HTTP 200、3画面と再計算を確認しました。既存サーバーと分けるため検証には18765番を使いました。OS パッケージは導入済みでした。Windows と macOS は当該開発者による検証の対象外です。
+
+### Windows PowerShell
+
+> **当該開発者は Windows・macOS での環境構築および動作を検証していません。以下は参考手順です。動作は保証しません。導入・実行は利用者ご自身の責任で行ってください。**
+
+[Git for Windows](https://git-scm.com/downloads/win) と [Windows 版 Python 3.12](https://docs.python.org/ja/3.12/using/windows.html)（64ビット、Python ランチャー付き）を用意します。以下は x64 環境を想定しています。PowerShell を開き、1行ずつ実行してください。ホームに `scm-optimization` がある場合は別の名前を使い、以後のパスも合わせます。
+
+```powershell
+git --version
+py -3.12 --version
+Set-Location -Path $HOME
+git clone --branch develop --single-branch https://github.com/lanhu1971/UbuntuHome.git scm-optimization
+Set-Location -Path .\scm-optimization
+git status -sb
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_web*.py'
+.\.venv\Scripts\python.exe -m src.web
+```
+
+- `py` が見つからない場合はランチャーの導入を確認し、PowerShell を開き直します。`python --version` が 3.12 系を示す場合は `py -3.12` の代わりに `python` を使えます。
+- [仮想環境の Python](https://docs.python.org/ja/3.12/library/venv.html) を直接実行するので、`Activate.ps1` の実行や PowerShell の実行ポリシー変更は不要です。Ubuntu 用の `sudo apt` と `source` は使いません。
+- `pip check` とテストが成功し、起動 URL が表示されたら [日本語画面](http://127.0.0.1:8765/#ja) を開き、[手順5](#5-ブラウザで3画面を確認する) に進みます。応答確認には別の PowerShell で `(Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/').StatusCode` を実行し、`200` を確認します。
+
+停止は **Ctrl+C** です。次回は次の2行で起動します。
+
+```powershell
+Set-Location -Path "$HOME\scm-optimization"
+.\.venv\Scripts\python.exe -m src.web
+```
+
+更新時は停止後にプロジェクトのフォルダーで `git status -sb` を確認し、変更のない `develop` なら `git pull --ff-only origin develop` を実行します。初回手順の `pip install` 以降の4行を再実行してください。
+
+### Mac Terminal
+
+> **当該開発者は Windows・macOS での環境構築および動作を検証していません。以下は参考手順です。動作は保証しません。導入・実行は利用者ご自身の責任で行ってください。**
+
+[macOS 版 Git](https://git-scm.com/downloads/mac) と [macOS 版 Python 3.12](https://docs.python.org/ja/3.12/using/mac.html) を用意します。ターミナルで `uname -m` を確認し、Apple Silicon（`arm64`）または Intel（`x86_64`）に合う Python を使います。macOS 標準の Python は置き換えません。Git が未導入の場合は `xcode-select --install` で Command Line Tools を導入できます。
+
+ターミナルで1行ずつ実行します。ホームに同名のフォルダーがある場合は別の名前を使い、以後のパスも合わせます。
+
+```bash
+git --version
+python3.12 --version
+cd "$HOME"
+git clone --branch develop --single-branch https://github.com/lanhu1971/UbuntuHome.git scm-optimization
+cd scm-optimization
+git status -sb
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+python -m unittest discover -s tests -p 'test_web*.py'
+python -m src.web
+```
+
+- `python3.12` が見つからない場合はターミナルを開き直し、`python3 --version` が 3.12 系なら `python3` で代用できます。Ubuntu 用の `sudo apt` は使いません。
+- `pip check` とテストが成功し、起動 URL が表示されたら [日本語画面](http://127.0.0.1:8765/#ja) を開き、[手順5](#5-ブラウザで3画面を確認する) に進みます。HTTP 応答確認、停止・再起動、更新には手順4の `curl` と手順6・7を使えます。
+
+**両 OS 共通の注意**　別の OS から `.venv` をコピーせず、利用する PC で作成してください。`No matching distribution found` が出た場合は、エラーに出たパッケージ、Python のバージョン、OS と CPU の組み合わせを確認してください。[OR-Tools の配布ファイル](https://pypi.org/project/ortools/9.15.6755/#files) を含む全依存関係の導入に成功するまでは、起動手順に進まないでください。ポートが使用中の場合は起動コマンドの末尾に `--port 18765` を追加し、[代替 URL](http://127.0.0.1:18765/#ja) から画面上のタブで移動します。
 
 [開発経緯とデモの解説](scm-development-story.md#日本語) ・ [README](../README.md) ・ [English](#english)
 
@@ -151,6 +216,10 @@ python -m src.web
 Get the development version from the [public repository](https://github.com/lanhu1971/UbuntuHome/tree/develop) and try delivery planning, facility location and two-echelon planning on your computer. **GitHub defaults to `main`. Select `develop` for the current Web UI.**
 
 The bundled demo uses synthetic data and local diagrams. You can finish all checks without signing in to GitHub, setting up PostgreSQL or PostGIS, running SQL, creating a `.env` file or obtaining Google API keys. Leave external maps off.
+
+> **The developer has not tested installation or operation on Windows or macOS. These instructions are for reference only. Operation is not guaranteed. Install and run the software at your own risk.**
+
+For Ubuntu start at step 1. For [Windows](#windows-setup) or [Mac](#mac-setup), start with the corresponding instructions, then continue to step 5 after the server starts.
 
 ### 1. Prepare Ubuntu
 
@@ -282,6 +351,67 @@ python -m src.web
 | Input controls are missing | Standalone HTML is read-only. Open the running server’s URL and reload the page. |
 | A map asks for a key | Select **Diagram**. Google Maps and address searches require separate configuration and may incur charges. [Optional map settings](../README.en.md#google-maps) |
 
-**Verification scope**　On December 15, 2026, we cloned `develop` at `fc35a43` on Ubuntu 24.04.4 LTS with Python 3.12.3 and Chrome. We verified environment creation, dependency installation, Web tests, HTTP 200, all three screens and recalculation. We used port 18765 to avoid an existing server. OS packages were already installed. Windows and macOS remain unverified.
+**Verification scope**　On December 15, 2026, we cloned `develop` at `fc35a43` on Ubuntu 24.04.4 LTS with Python 3.12.3 and Chrome. We verified environment creation, dependency installation, Web tests, HTTP 200, all three screens and recalculation. We used port 18765 to avoid an existing server. OS packages were already installed. The developer has not tested Windows or macOS.
+
+### Windows setup
+
+> **The developer has not tested installation or operation on Windows or macOS. These instructions are for reference only. Operation is not guaranteed. Install and run the software at your own risk.**
+
+Install [Git for Windows](https://git-scm.com/downloads/win) and [Python 3.12 for Windows](https://docs.python.org/3.12/using/windows.html) with the Python launcher and a 64-bit interpreter. This example assumes x64 Windows. Open PowerShell and run one line at a time. If your home directory already contains `scm-optimization`, use another folder name and adjust subsequent paths.
+
+```powershell
+git --version
+py -3.12 --version
+Set-Location -Path $HOME
+git clone --branch develop --single-branch https://github.com/lanhu1971/UbuntuHome.git scm-optimization
+Set-Location -Path .\scm-optimization
+git status -sb
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m unittest discover -s tests -p 'test_web*.py'
+.\.venv\Scripts\python.exe -m src.web
+```
+
+- If `py` is missing, check the launcher installation and reopen PowerShell. If `python --version` reports 3.12.x, you can replace `py -3.12` with `python`.
+- The commands run the [virtual environment’s Python](https://docs.python.org/3.12/library/venv.html) directly. You can skip `Activate.ps1` and leave the PowerShell execution policy unchanged. Skip the Ubuntu commands `sudo apt` and `source`.
+- Once `pip check` and the tests pass and the startup URL appears, open the [English interface](http://127.0.0.1:8765/#en) and continue to [step 5](#5-check-the-three-screens-in-a-browser). For the HTTP check, run `(Invoke-WebRequest -UseBasicParsing -Uri 'http://127.0.0.1:8765/').StatusCode` in a second PowerShell window and look for `200`.
+
+Stop with **Ctrl+C**. Use these two commands to restart.
+
+```powershell
+Set-Location -Path "$HOME\scm-optimization"
+.\.venv\Scripts\python.exe -m src.web
+```
+
+To update, stop the server and check `git status -sb` in the project folder. On a clean `develop` branch with no local commits, run `git pull --ff-only origin develop`. Repeat the last four lines of the initial setup starting with `pip install`.
+
+### Mac setup
+
+> **The developer has not tested installation or operation on Windows or macOS. These instructions are for reference only. Operation is not guaranteed. Install and run the software at your own risk.**
+
+Install [Git for macOS](https://git-scm.com/downloads/mac) and [Python 3.12 for macOS](https://docs.python.org/3.12/using/mac.html). In Terminal, check `uname -m` and use a Python build matching Apple Silicon (`arm64`) or Intel (`x86_64`). Leave the system Python in place. If Git is missing, you can install Command Line Tools with `xcode-select --install`.
+
+Run one line at a time in Terminal. If the target folder already exists in your home directory, choose another name and adjust the paths throughout.
+
+```bash
+git --version
+python3.12 --version
+cd "$HOME"
+git clone --branch develop --single-branch https://github.com/lanhu1971/UbuntuHome.git scm-optimization
+cd scm-optimization
+git status -sb
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+python -m unittest discover -s tests -p 'test_web*.py'
+python -m src.web
+```
+
+- If `python3.12` is missing, reopen Terminal. If `python3 --version` reports 3.12.x, you can substitute `python3`. Skip the Ubuntu `sudo apt` commands.
+- Once `pip check` and the tests pass and the startup URL appears, open the [English interface](http://127.0.0.1:8765/#en) and continue to [step 5](#5-check-the-three-screens-in-a-browser). For the HTTP check, shutdown, restart and updates, use the `curl` command in step 4 and the instructions in steps 6 and 7.
+
+**For both operating systems**　Create `.venv` locally instead of copying it from another OS. If you see `No matching distribution found`, check the named package, Python version, OS and CPU architecture. Start the server only after all dependencies, including the appropriate [OR-Tools distribution](https://pypi.org/project/ortools/9.15.6755/#files), install successfully. If the port is busy, append `--port 18765` to the launch command, open the [alternate URL](http://127.0.0.1:18765/#en) and navigate using the tabs.
 
 [Development story and demo results](scm-development-story.md#english) · [README](../README.en.md) · [日本語](#日本語)

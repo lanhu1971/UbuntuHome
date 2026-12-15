@@ -115,12 +115,40 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
   .tripView #tripStops{max-height:none;overflow:visible}
   .tripView #tripStops li{break-inside:avoid;padding:6px 12px}
 }
+#editor{margin-top:16px;background:white;border:1px solid #dce4ee;border-radius:12px}
+#editor summary{cursor:pointer;padding:14px 18px;color:#155fc4;font-weight:700}
+#editor fieldset{border:0;margin:0;padding:0;min-width:0}
+#editor input{font:inherit;padding:6px;width:92px;border:1px solid #bdccdd;border-radius:6px}
+#editor input[type=checkbox]{width:18px;height:18px;vertical-align:middle;accent-color:#155fc4}
+#editor input:disabled{background:#eef2f6;color:#68778a}
+#editor th,#editor td{padding:6px 14px;text-align:left}
+#editor .scroll{max-height:310px}
+#editor thead th{position:sticky;top:0}
+#editor button[type=submit]{background:#155fc4;color:white}
+#editor button:disabled{opacity:.6;cursor:wait}
+#editStatus{color:#155fc4}
+#editStatus.error{color:#b42318}
+.tripView #editor,.tripView #runNote{display:none}
 </style>
 <header><div class="wrap"><div class="brand"><svg width="32" height="32" viewBox="0 0 32 32"><path d="M5 23V9H26V23H14" stroke="#52d9c4" fill="none" stroke-width="3"/><g fill="white"><circle cx="5" cy="23" r="4"/><circle cx="26" cy="9" r="4"/><circle cx="14" cy="23" r="4"/></g></svg>SCM Console</div><div class="controls"><small style="align-self:center">v1.0.0 PREVIEW　</small><a id="language" href="#en">English</a></div></div></header>
 <nav class="wrap"><a id="vrpLink" data-en="Delivery plan">配送計画</a><a id="facilityLink" data-en="Facility location">拠点配置</a><a id="networkLink" data-en="Two-echelon">二段階拠点配置</a></nav>
 <main class="wrap" id="vrpView">
 <div class="row"><div><h1 data-en="Delivery plan">配送計画</h1><p class="muted" id="source"></p></div>
 <div class="controls"><button id="time" data-en="Driving time">走行時間重視</button><button id="cost" data-en="Vehicle cost">車両費用重視</button><button id="save" data-en="↓ Download JSON">↓ 計画 JSON</button></div></div>
+<details id="editor" hidden>
+<summary><span data-en="Delivery inputs">入力条件</span>　<span class="tag" id="editTotals"></span></summary>
+<form id="editForm"><fieldset id="editFields">
+<div class="section"><h2 data-en="Vehicle capacity and costs">車両の積載容量と費用</h2>
+<span class="muted" data-en="Fixed cost per active vehicle · Rate per driving minute">固定費は稼働車両ごと、走行単価は1分あたり</span></div>
+<div class="scroll"><table id="vehicleInputs"></table></div>
+<div class="section"><h2 data-en="Delivery stops and service windows">配送先と作業開始時間帯</h2>
+<label><input id="allStops" type="checkbox"> <span data-en="Select all">全件選択</span></label></div>
+<div class="scroll"><table id="nodeInputs"></table></div>
+<div class="section"><div class="controls"><button type="submit" id="solve" data-en="Recalculate both plans">2案を再計算</button>
+<button type="button" id="undoEdits" data-en="Discard edits">変更を取り消す</button></div>
+<span id="editStatus" role="status"></span></div>
+</fieldset></form></details>
+<p class="muted" id="runNote" hidden><span data-en="Recalculated · Latest 8 runs kept until server restart.">再計算済み ・ 直近8件をサーバー終了まで保持します。</span> <a id="baseline" href="/" data-en="Initial plan">初期計画に戻る</a></p>
 <div class="cards" id="metrics"></div>
 <div class="workspace">
 <section><div class="section"><h2 data-en="Delivery routes">配送ルート</h2><div class="controls"><button id="googleRoutes" data-en="Directions &amp; KML">道順・KML</button><button id="minus" aria-label="縮小">−</button><button id="reset" data-en="Fit">全体</button><button id="plus" aria-label="拡大">＋</button></div></div>
@@ -194,7 +222,7 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 </main>
 <script id="data" type="application/json">__SCM_DATA__</script>
 <script>
-const {sample,plans,facility,networkModel}=JSON.parse(document.querySelector('#data').textContent);
+const {sample,plans,facility,networkModel,conditions}=JSON.parse(document.querySelector('#data').textContent);
 const $=id=>document.getElementById(id);
 const colors=['#1a60c4','#078774','#8653ca','#e26922','#a53e64'];
 const color=i=>colors[i%colors.length];
@@ -208,6 +236,7 @@ const deliveries=n=>n+tr(' 件',n===1?' stop':' stops');
 const staticText=Array.from(document.querySelectorAll('[data-en]'),el=>[el,el.textContent]);
 function changeLanguage(){
   english=location.hash.endsWith('en');
+  if(conditions)updateEditorLanguage();
   const sites=location.hash.startsWith('#facility');
   const network=location.hash.startsWith('#network');
   $('networkView').hidden=!network;
@@ -234,7 +263,7 @@ const fmt=n=>n.toLocaleString('ja-JP');
 const clock=n=>[Math.floor(n/60),n%60].map(x=>String(x).padStart(2,'0')).join(':');
 const sum=ns=>ns.reduce((a,b)=>a+b,0);
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
-let current=0,focusIndex=-1,zoom=1;
+let current=location.hash.startsWith("#cost-")?1:0,focusIndex=-1,zoom=1;
 
 function totals({plan,costs}){
   const routes=plan.routes;
@@ -335,6 +364,7 @@ __FACILITY_JS__
 __NETWORK_JS__
 __MAPS_JS__
 __GOOGLE_ROUTES_JS__
+__CONDITIONS_JS__
 window.addEventListener('hashchange',changeLanguage);
 changeLanguage();
 </script></html>

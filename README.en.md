@@ -16,6 +16,12 @@ Open [English](http://127.0.0.1:8765/#en) or [日本語](http://127.0.0.1:8765/#
 
 Switch between time and vehicle cost, select a vehicle to filter its route and stops, or download the selected plan as JSON. The default uses a synthetic street grid with 12 customers and 4 vehicles. No DB or map API is required. Use `--scenario tests/fixtures/delivery_objective_comparison.json` for a costed scenario, optionally with a matching `--road-network`. Use `--html /tmp/scm-preview.html` to create a standalone file at a new path. It contains both plans and stop coordinates.
 
+### Edit delivery inputs and recalculate
+
+Open **Delivery inputs** on the local delivery dashboard. Select stops from the startup scenario, change demand, service minutes or service start windows (HH:MM), and edit each vehicle's capacity, fixed cost and cost per driving minute. Pickup and delivery endpoints are selected together and their shipment quantity stays fixed. To add new locations, start with a scenario that includes their travel data.
+
+Select **Recalculate both plans**. OR-Tools solves for driving time and vehicle cost in about 20 seconds. Check the routes, KPIs and schedule, then reopen the inputs to try another selection. If no plan is found, the previous results and your edits stay visible. The server holds the latest eight successful runs in memory until restart. Open **Initial plan** to return to the startup conditions. Standalone HTML is read-only.
+
 ### Google Maps
 
 Choose **Google Maps** next to **Diagram** and **OpenStreetMap** to display planned routes directly on the delivery dashboard. **Directions & KML** opens the separate vehicle links and file downloads.

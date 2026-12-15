@@ -3,14 +3,19 @@
 import argparse
 import json
 import os
+import secrets
+import threading
 from io import BytesIO
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from ..delivery.kml import write_kml
+from .conditions import apply_conditions, conditions
 from .facilities import alternatives
 from ..FacLoca.scm_solver_examples import two_echelon_network
-from ..delivery.delivery_plan import build_plan, geojson_layers, route_vehicle_cost, with_road_network
+from ..delivery.delivery_plan import (
+    NoPlanFound, build_plan, geojson_layers, route_vehicle_cost, with_road_network,
+)
 
 
 def demo():
@@ -61,7 +66,7 @@ def route_kml(plan, route):
     return stream.getvalue().decode("utf-8")
 
 
-def dashboard(scenario, geometry=None, *, sample=False, facility=None, network_model=None):
+def dashboard(scenario, geometry=None, *, sample=False, facility=None, network_model=None, editor_data=None, results=None):
     vehicles = {v["id"]: v for v in scenario["vehicles"]}
     plans = []
     for objective in ("driving_time", "vehicle_cost"):
@@ -69,8 +74,10 @@ def dashboard(scenario, geometry=None, *, sample=False, facility=None, network_m
         costs = [route_vehicle_cost(r, vehicles[r["vehicle_id"]])["total"] for r in plan["routes"]]
         plans.append({"plan": plan, "costs": costs,
                       "kml": [route_kml(plan, route) for route in plan["routes"]]})
-    payload = {"sample": sample, "plans": plans, "facility": alternatives(facility),
-               "networkModel": network_example(network_model)}
+    if results is None:
+        results = {"facility": alternatives(facility), "networkModel": network_example(network_model)}
+    payload = {"sample": sample, "plans": plans, **results,
+               "conditions": editor_data}
     data = json.dumps(payload, ensure_ascii=False)
     template = Path(__file__).with_name("index.html").read_text(encoding="utf-8")
     module = Path(__file__).with_name("facility.js").read_text(encoding="utf-8")
@@ -81,6 +88,8 @@ def dashboard(scenario, geometry=None, *, sample=False, facility=None, network_m
     template = template.replace("__MAPS_JS__", maps)
     routes_js = Path(__file__).with_name("google_routes.js").read_text(encoding="utf-8")
     template = template.replace("__GOOGLE_ROUTES_JS__", routes_js)
+    editor = Path(__file__).with_name("conditions.js").read_text(encoding="utf-8")
+    template = template.replace("__CONDITIONS_JS__", editor)
     return template.replace("__SCM_DATA__", data.replace("<", r"\u003c")).encode()
 
 
@@ -105,7 +114,13 @@ def main():
         scenario, geometry = demo()
     facility = json.loads(args.facility.read_text(encoding="utf-8")) if args.facility else None
     model = json.loads(args.two_echelon.read_text(encoding="utf-8")) if args.two_echelon else None
-    page = dashboard(scenario, geometry, sample=not args.scenario, facility=facility, network_model=model)
+    results = {"facility": alternatives(facility), "networkModel": network_example(model)}
+
+    def make_page(data, roads, editor_data):
+        return dashboard(data, roads, sample=not args.scenario, results=results,
+                         editor_data=editor_data)
+
+    page = make_page(scenario, geometry, None if args.html else conditions(scenario))
     if args.html:
         with args.html.open("xb") as output:
             output.write(page)
@@ -121,7 +136,51 @@ def main():
     # A browser credential must be explicitly configured, separate from Routes.
     browser_key = os.getenv("GOOGLE_MAPS_BROWSER_KEY", "").strip()
 
+    snapshots = {}
+    solving = threading.Lock()
+
     class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            host = f"127.0.0.1:{self.server.server_port}"
+            if (self.path != "/solve" or self.headers.get("Host") != host
+                    or self.headers.get("Origin") != "http://" + host
+                    or self.headers.get_content_type() != "application/json"):
+                self.send_error(403)
+                return
+            try:
+                size = int(self.headers.get("Content-Length", 0))
+                if not 0 < size <= 1_000_000:
+                    raise ValueError("Invalid size")
+                updated = apply_conditions(scenario, json.loads(self.rfile.read(size)), geometry)
+            except NoPlanFound:
+                self.send_error(422)
+                return
+            except (ValueError, RecursionError):
+                self.send_error(400)
+                return
+            if not solving.acquire(blocking=False):
+                self.send_error(409)
+                return
+            try:
+                content = make_page(*updated)
+                path = "/?run=" + secrets.token_hex(12)
+                snapshots[path] = content
+                if len(snapshots) > 8:
+                    del snapshots[next(iter(snapshots))]
+            except NoPlanFound:
+                self.send_error(422)
+                return
+            except (ValueError, OverflowError):
+                self.send_error(400)
+                return
+            finally:
+                solving.release()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(json.dumps({"path": path}).encode())
+
         def do_GET(self):
             if self.path == "/maps-config":
                 if (self.headers.get("Host") != f"127.0.0.1:{self.server.server_port}"
@@ -129,6 +188,11 @@ def main():
                     self.send_error(403)
                     return
                 mime, content = "application/json", json.dumps({"key": browser_key}).encode()
+            elif self.path.startswith("/?run="):
+                mime, content = "text/html", snapshots.get(self.path)
+                if content is None:
+                    self.send_error(410, "Plan expired. Open / to start again.")
+                    return
             elif self.path not in assets:
                 self.send_error(404)
                 return
@@ -141,7 +205,7 @@ def main():
             self.end_headers()
             self.wfile.write(content)
 
-    with HTTPServer(("127.0.0.1", args.port), Handler) as server:
+    with ThreadingHTTPServer(("127.0.0.1", args.port), Handler) as server:
         print(f"http://127.0.0.1:{server.server_port}/", flush=True)
         server.serve_forever()
 

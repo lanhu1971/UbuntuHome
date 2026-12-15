@@ -18,7 +18,9 @@ Switch between time and vehicle cost, select a vehicle to filter its route and s
 
 ### Edit delivery inputs and recalculate
 
-Open **Delivery inputs** on the local delivery dashboard. Select stops from the startup scenario, change demand, service minutes or service start windows (HH:MM), and edit each vehicle's capacity, fixed cost and cost per driving minute. Pickup and delivery endpoints are selected together and their shipment quantity stays fixed. To add new locations, start with a scenario that includes their travel data.
+Open **Delivery inputs** on the local delivery dashboard. **Delivery center** sets the start and return depot for the entire fleet. The demo offers three centers (central, west and east). Override either endpoint per vehicle in **Vehicle settings**. Custom scenarios use their registered depots.
+
+Select stops from the startup scenario, change demand, service minutes or service start windows (HH:MM), and edit each vehicle's capacity, fixed cost and cost per driving minute. Pickup and delivery endpoints are selected together and their shipment quantity stays fixed. To add new locations, start with a scenario that includes their travel data.
 
 Select **Recalculate both plans**. OR-Tools solves for driving time and vehicle cost in about 20 seconds. Check the routes, KPIs and schedule, then reopen the inputs to try another selection. If no plan is found, the previous results and your edits stay visible. The server holds the latest eight successful runs in memory until restart. Open **Initial plan** to return to the startup conditions. Standalone HTML is read-only.
 

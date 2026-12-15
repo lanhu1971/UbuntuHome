@@ -138,7 +138,10 @@ nav a[aria-current=page]{color:#155fc4;border-color:#155fc4}
 <details id="editor" hidden>
 <summary><span data-en="Delivery inputs">入力条件</span>　<span class="tag" id="editTotals"></span></summary>
 <form id="editForm"><fieldset id="editFields">
-<div class="section"><h2 data-en="Vehicle capacity and costs">車両の積載容量と費用</h2>
+<div class="section"><label><strong data-en="Delivery center">配送センター</strong>　
+<select id="allDepots"></select></label>
+<span class="muted" data-en="Applies to all starts and returns. Override individual vehicles below.">全車両の出発・帰着に適用します。車両別に下の表で変更できます。</span></div>
+<div class="section"><h2 data-en="Vehicle settings">車両別の設定</h2>
 <span class="muted" data-en="Fixed cost per active vehicle · Rate per driving minute">固定費は稼働車両ごと、走行単価は1分あたり</span></div>
 <div class="scroll"><table id="vehicleInputs"></table></div>
 <div class="section"><h2 data-en="Delivery stops and service windows">配送先と作業開始時間帯</h2>
@@ -227,7 +230,7 @@ const $=id=>document.getElementById(id);
 const colors=['#1a60c4','#078774','#8653ca','#e26922','#a53e64'];
 const color=i=>colors[i%colors.length];
 const locations=['Central DC','West Store','NW Depot','North Port','South Market','North Store',
-  'East DC','East Store','SE Depot','South Store','West Park','NE Store','Central Market'];
+  'East DC','East Store','SE Depot','South Store','West Park','NE Store','Central Market','West DC','East Delivery Center'];
 let english=false;
 const tr=(ja,en)=>english?en:ja;
 const vehicleName=r=>sample&&english?'Vehicle '+String(r.vehicle_id).padStart(2,'0'):r.name;
@@ -279,7 +282,9 @@ function render(){
   const minutes=tr(' 分',' min');
   const labels=[$('time').textContent,$('cost').textContent];
   const {plan,costs}=plans[current],routes=plan.routes,t=stats[current];
-  $('source').textContent=(sample?tr('合成データ ・ 中央配送センター','Demo data · Central DC'):tr('指定シナリオ','Custom scenario'))+
+  const centers=new Set(routes.flatMap(r=>[stopName(r.stops[0]),stopName(r.stops.at(-1))]));
+  $('source').textContent=(sample?tr('合成データ','Demo data'):tr('指定シナリオ','Custom scenario'))+
+    ' ・ '+[...centers].join(' / ')+
     tr('　/　実行可能解（最適性未証明）',' / Feasible plan · Optimality not proven');
   ['time','cost'].forEach((id,i)=>$(id).setAttribute('aria-pressed',i===current));
   $('metrics').innerHTML=[[tr('総走行距離','Total distance'),t.km,'km'],[tr('総走行時間','Driving time'),t.min,minutes.trim()],
@@ -293,6 +298,7 @@ function render(){
     item.className='vehicle'+(focusIndex===i?' selected':'');
     item.style.setProperty('--c',c);
     item.innerHTML='<div class="row"><span><i class="dot"></i>'+name+'</span><span>'+deliveries(count)+'</span></div>'+
+      '<div class="line"><small>'+esc(stopName(r.stops[0]))+' → '+esc(stopName(r.stops.at(-1)))+'</small></div>'+
       '<div class="line"><small>'+(r.distance_m/1000).toFixed(2)+' km　'+r.driving_min+minutes+'　'+fmt(costs[i])+' '+unit+'</small></div>'+
       '<div class="line"><small>'+tr('積載 ','Load ')+r.load+' / '+r.capacity+'</small><div class="track"><div style="width:'+(r.capacity?100*r.load/r.capacity:0)+'%"></div></div></div>';
     item.onclick=()=>{focusIndex=focusIndex===i?-1:i;zoom=1;render()};

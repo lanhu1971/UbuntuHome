@@ -1,5 +1,6 @@
 const editColumns = {
-  vehicles: {capacity:['積載容量','Capacity'], fixed_cost:['固定費','Fixed cost'],
+  vehicles: {start_depot_id:['出発センター','Start depot'], end_depot_id:['帰着センター','Return depot'],
+    capacity:['積載容量','Capacity'], fixed_cost:['固定費','Fixed cost'],
     cost_per_driving_minute:['走行単価','Rate / min']},
   nodes: {selected:['対象','Include'], demand:['需要','Demand'], service_time:['作業（分）','Service (min)'],
     tw_start:['開始 HH:MM','From HH:MM'], tw_end:['終了 HH:MM','Until HH:MM']}
@@ -26,7 +27,24 @@ function editStatus(key){
     (error?tr(' 表示結果は変更されていません。',' Previous results retained.'):'');
 }
 
+function depotOptions(select,value){
+  select.replaceChildren();
+  if(select===$('allDepots')){
+    const mixed=new Option(tr('車両別に指定','Individual assignments'),'');
+    mixed.disabled=true;
+    select.add(mixed);
+  }
+  for(const depot of conditions.depots){
+    const name=stopName({...depot,node_id:depot.id});
+    select.add(new Option(name+' · '+clock(depot.tw_start)+'–'+clock(depot.tw_end),depot.id));
+  }
+  select.value=value;
+  select.disabled=conditions.depots.length===1;
+}
+
 function refreshSelection(){
+  const depots=new Set(editRows.vehicles.flatMap(r=>[r.start_depot_id.value,r.end_depot_id.value]));
+  $('allDepots').value=depots.size===1?[...depots][0]:'';
   const selected=editRows.nodes.filter(row=>row.selected.checked);
   for(const [i,row] of editRows.nodes.entries()){
     for(const key of ['demand','service_time','tw_start','tw_end']){
@@ -42,6 +60,10 @@ function refreshSelection(){
 }
 
 function updateEditorLanguage(){
+  depotOptions($('allDepots'),'');
+  for(const row of editRows.vehicles){
+    for(const select of [row.start_depot_id,row.end_depot_id])depotOptions(select,select.value);
+  }
   $('baseline').href='/'+tr('#ja','#en');
   for(const group of ['vehicles','nodes']){
     const fleet=group==='vehicles';
@@ -72,8 +94,11 @@ function populateEditor(){
       const row=body.insertRow(),fields={};
       row.insertCell();
       for(const key of keys){
-        const input=document.createElement('input');
-        if(key==='selected'){
+        const depot=key.endsWith('_depot_id');
+        const input=document.createElement(depot?'select':'input');
+        if(depot){
+          depotOptions(input,item[key]);
+        }else if(key==='selected'){
           input.type='checkbox';
           input.checked=item.selected;
           input.oninput=()=>{
@@ -107,7 +132,8 @@ function readEdits(group){
   return editRows[group].map(row=>{
     const values={};
     for(const [key,input] of Object.entries(row)){
-      if(key==='selected')values[key]=input.checked;
+      if(key.endsWith('_depot_id'))values[key]=Number(input.value);
+      else if(key==='selected')values[key]=input.checked;
       else if(key.startsWith('tw_')){
         const [h,m]=input.value.split(':').map(Number);
         values[key]=h*60+m;
@@ -122,6 +148,11 @@ if(conditions){
   $('runNote').hidden=!location.search.startsWith('?run=');
   populateEditor();
   $('undoEdits').onclick=populateEditor;
+  $('allDepots').oninput=()=>{
+    for(const row of editRows.vehicles){
+      row.start_depot_id.value=row.end_depot_id.value=$('allDepots').value;
+    }
+  };
   $('allStops').oninput=()=>{
     for(const row of editRows.nodes)row.selected.checked=$('allStops').checked;
   };

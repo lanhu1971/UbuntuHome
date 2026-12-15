@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from ..delivery.kml import write_kml
-from .conditions import apply_conditions, conditions
+from .conditions import apply_conditions, conditions, select_network
 from .facilities import alternatives
 from ..FacLoca.scm_solver_examples import two_echelon_network
 from ..delivery.delivery_plan import (
@@ -18,7 +18,7 @@ from ..delivery.delivery_plan import (
 )
 
 
-def demo():
+def demo(*, extra_depots=False):
     # Synthetic street grid. Coordinates are illustrative, not actual roads.
     places = [
         (7, 4, "中央配送センター"), (2, 2, "西町店"), (4, 1, "北西倉庫"),
@@ -26,6 +26,10 @@ def demo():
         (11, 2, "東物流センター"), (13, 4, "東口店"), (11, 7, "南東倉庫"),
         (7, 7, "南町店"), (3, 7, "西公園店"), (12, 1, "東北店"), (9, 5, "中央市場"),
     ]
+    depot_ids = [1]
+    if extra_depots:
+        places.extend([(2, 4, "西配送センター"), (12, 5, "東配送センター")])
+        depot_ids.extend([14, 15])
     coordinates = {f"{x}-{y}": [135.46 + x * .006, 34.73 - y * .005]
                    for x in range(15) for y in range(9)}
     edges = []
@@ -40,14 +44,16 @@ def demo():
     for i, (x, y, name) in enumerate(places):
         key = f"{x}-{y}"
         lon, lat = coordinates[key]
+        depot = i+1 in depot_ids
         nodes.append(dict(id=i+1, road_node_id=key, name=name, lon=lon, lat=lat,
-                          demand=2 if i else 0, service_time=10 if i else 0,
-                          tw_start=480, tw_end=780 if i else 1020))
+                          demand=0 if depot else 2, service_time=0 if depot else 10,
+                          tw_start=480, tw_end=1020 if depot else 780))
     vehicles = [dict(id=i, name=f"配送車 {i:02}", capacity=cap, fixed_cost=fixed,
                      cost_per_driving_minute=rate, start_depot_id=1, end_depot_id=1)
                 for i, (cap, fixed, rate) in enumerate([(10, 3800, 60), (10, 4200, 45),
                                                        (10, 3600, 55), (14, 6900, 40)], 1)]
-    return with_road_network(dict(nodes=nodes, vehicles=vehicles, input_source="independent"),
+    return with_road_network(dict(nodes=nodes, vehicles=vehicles, depot_ids=depot_ids,
+                                  input_source="independent"),
                              dict(edges=edges, coordinates=coordinates), include_geometry=True)
 
 
@@ -111,7 +117,7 @@ def main():
             network = json.loads(args.road_network.read_text(encoding="utf-8"))
             scenario, geometry = with_road_network(scenario, network, include_geometry=True)
     else:
-        scenario, geometry = demo()
+        scenario, geometry = demo(extra_depots=not args.html)
     facility = json.loads(args.facility.read_text(encoding="utf-8")) if args.facility else None
     model = json.loads(args.two_echelon.read_text(encoding="utf-8")) if args.two_echelon else None
     results = {"facility": alternatives(facility), "networkModel": network_example(model)}
@@ -120,7 +126,10 @@ def main():
         return dashboard(data, roads, sample=not args.scenario, results=results,
                          editor_data=editor_data)
 
-    page = make_page(scenario, geometry, None if args.html else conditions(scenario))
+    if not args.scenario and not args.html:
+        page = make_page(*select_network(scenario, geometry, set(), conditions(scenario)))
+    else:
+        page = make_page(scenario, geometry, None if args.html else conditions(scenario))
     if args.html:
         with args.html.open("xb") as output:
             output.write(page)
